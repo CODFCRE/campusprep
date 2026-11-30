@@ -1,0 +1,6 @@
+{
+  "name": "Campus Prep",
+  "description": "Campus Prep: AI-based placement preparation and mock interview platform for B.Tech engineering students with adaptive tests, coding practice, mock interviews, and progress analytics.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

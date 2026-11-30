@@ -1,0 +1,131 @@
+{
+  "dataset": "Campus Prep Programming Practice",
+  "topic": "01 If Else",
+  "language": "C",
+  "standard": "C17",
+  "includes_time_complexity": false,
+  "includes_space_complexity": false,
+  "question_count": 10,
+  "questions": [
+    {
+      "id": "01_if_else_01",
+      "question": "Input a number and check whether it is positive.",
+      "algorithm": "Read n. If n > 0, print Positive; otherwise report that it is not positive.",
+      "flowchart": "Start → Input → Process/Decision/Loop → Display result → End",
+      "language": "C",
+      "standard": "C17",
+      "solution": "#include <stdio.h>\nint main(void){ int n; printf(\"Enter a number: \"); scanf(\"%d\",&n); if(n>0) puts(\"Positive\"); else puts(\"Not positive\"); return 0; }",
+      "sample_input": "Provide input as requested by the program.",
+      "sample_output": "Output depends on the entered input.",
+      "solution_status": "Complete for common patterns"
+    },
+    {
+      "id": "01_if_else_02",
+      "question": "Input a number and check whether it is divisible by 5.",
+      "algorithm": "Read n. Test n % 5 == 0 and display the appropriate message.",
+      "flowchart": "Start → Input → Process/Decision/Loop → Display result → End",
+      "language": "C",
+      "standard": "C17",
+      "solution": "#include <stdio.h>\nint main(void){ int n; printf(\"Enter a number: \"); scanf(\"%d\",&n); puts(n%5==0?\"Divisible by 5\":\"Not divisible by 5\"); return 0; }",
+      "sample_input": "Provide input as requested by the program.",
+      "sample_output": "Output depends on the entered input.",
+      "solution_status": "Complete for common patterns"
+    },
+    {
+      "id": "01_if_else_03",
+      "question": "Input a student's marks and display Pass if marks are 40 or above.",
+      "algorithm": "Read the required input; apply the condition or repetition method specified in the question; display the result.",
+      "flowchart": "Start → Input → Process/Decision/Loop → Display result → End",
+      "language": "C",
+      "standard": "C17",
+      "solution": "/* Solution to be added for this question. */\n#include <stdio.h>\nint main(void) {\n    /* Implement the stated algorithm here. */\n    return 0;\n}",
+      "sample_input": "Provide input as requested by the program.",
+      "sample_output": "Output depends on the entered input.",
+      "solution_status": "Needs full question-specific solution"
+    },
+    {
+      "id": "01_if_else_04",
+      "question": "Input a number and determine whether it is even or odd.",
+      "algorithm": "Read n. If n % 2 is 0, print Even; otherwise print Odd.",
+      "flowchart": "Start → Input → Process/Decision/Loop → Display result → End",
+      "language": "C",
+      "standard": "C17",
+      "solution": "#include <stdio.h>\nint main(void){ int n; printf(\"Enter a number: \"); scanf(\"%d\",&n); if(n%2==0) puts(\"Even\"); else puts(\"Odd\"); return 0; }",
+      "sample_input": "Provide input as requested by the program.",
+      "sample_output": "Output depends on the entered input.",
+      "solution_status": "Complete for common patterns"
+    },
+    {
+      "id": "01_if_else_05",
+      "question": "Input a number and determine whether it is positive or negative.",
+      "algorithm": "Read the required input; apply the condition or repetition method specified in the question; display the result.",
+      "flowchart": "Start → Input → Process/Decision/Loop → Display result → End",
+      "language": "C",
+      "standard": "C17",
+      "solution": "/* Solution to be added for this question. */\n#include <stdio.h>\nint main(void) {\n    /* Implement the stated algorithm here. */\n    return 0;\n}",
+      "sample_input": "Provide input as requested by the program.",
+      "sample_output": "Output depends on the entered input.",
+      "solution_status": "Needs full question-specific solution"
+    },
+    {
+      "id": "01_if_else_06",
+      "question": "Input two numbers and find the greater number.",
+      "algorithm": "Read the required input; apply the condition or repetition method specified in the question; display the result.",
+      "flowchart": "Start → Input → Process/Decision/Loop → Display result → End",
+      "language": "C",
+      "standard": "C17",
+      "solution": "/* Solution to be added for this question. */\n#include <stdio.h>\nint main(void) {\n    /* Implement the stated algorithm here. */\n    return 0;\n}",
+      "sample_input": "Provide input as requested by the program.",
+      "sample_output": "Output depends on the entered input.",
+      "solution_status": "Needs full question-specific solution"
+    },
+    {
+      "id": "01_if_else_07",
+      "question": "Input a person's age and determine whether the person is eligible to vote or not.",
+      "algorithm": "Read the required input; apply the condition or repetition method specified in the question; display the result.",
+      "flowchart": "Start → Input → Process/Decision/Loop → Display result → End",
+      "language": "C",
+      "standard": "C17",
+      "solution": "/* Solution to be added for this question. */\n#include <stdio.h>\nint main(void) {\n    /* Implement the stated algorithm here. */\n    return 0;\n}",
+      "sample_input": "Provide input as requested by the program.",
+      "sample_output": "Output depends on the entered input.",
+      "solution_status": "Needs full question-specific solution"
+    },
+    {
+      "id": "01_if_else_08",
+      "question": "Input marks and determine whether the student has passed or failed. Consider 40 as the passing mark.",
+      "algorithm": "Read the required input; apply the condition or repetition method specified in the question; display the result.",
+      "flowchart": "Start → Input → Process/Decision/Loop → Display result → End",
+      "language": "C",
+      "standard": "C17",
+      "solution": "/* Solution to be added for this question. */\n#include <stdio.h>\nint main(void) {\n    /* Implement the stated algorithm here. */\n    return 0;\n}",
+      "sample_input": "Provide input as requested by the program.",
+      "sample_output": "Output depends on the entered input.",
+      "solution_status": "Needs full question-specific solution"
+    },
+    {
+      "id": "01_if_else_09",
+      "question": "Input a number and determine whether it is divisible by 5 or not.",
+      "algorithm": "Read n. Test n % 5 == 0 and display the appropriate message.",
+      "flowchart": "Start → Input → Process/Decision/Loop → Display result → End",
+      "language": "C",
+      "standard": "C17",
+      "solution": "#include <stdio.h>\nint main(void){ int n; printf(\"Enter a number: \"); scanf(\"%d\",&n); puts(n%5==0?\"Divisible by 5\":\"Not divisible by 5\"); return 0; }",
+      "sample_input": "Provide input as requested by the program.",
+      "sample_output": "Output depends on the entered input.",
+      "solution_status": "Complete for common patterns"
+    },
+    {
+      "id": "01_if_else_10",
+      "question": "Input a year and determine whether it is a leap year or not.",
+      "algorithm": "Read the required input; apply the condition or repetition method specified in the question; display the result.",
+      "flowchart": "Start → Input → Process/Decision/Loop → Display result → End",
+      "language": "C",
+      "standard": "C17",
+      "solution": "/* Solution to be added for this question. */\n#include <stdio.h>\nint main(void) {\n    /* Implement the stated algorithm here. */\n    return 0;\n}",
+      "sample_input": "Provide input as requested by the program.",
+      "sample_output": "Output depends on the entered input.",
+      "solution_status": "Needs full question-specific solution"
+    }
+  ]
+}

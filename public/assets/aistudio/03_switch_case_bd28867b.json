@@ -1,0 +1,107 @@
+{
+  "dataset": "Campus Prep Programming Practice",
+  "topic": "03 Switch Case",
+  "language": "C",
+  "standard": "C17",
+  "includes_time_complexity": false,
+  "includes_space_complexity": false,
+  "question_count": 8,
+  "questions": [
+    {
+      "id": "03_switch_case_01",
+      "question": "Input a number from 1 to 7 and display the corresponding day of the week.",
+      "algorithm": "Read the required input; apply the condition or repetition method specified in the question; display the result.",
+      "flowchart": "Start → Input → Process/Decision/Loop → Display result → End",
+      "language": "C",
+      "standard": "C17",
+      "solution": "/* Solution to be added for this question. */\n#include <stdio.h>\nint main(void) {\n    /* Implement the stated algorithm here. */\n    return 0;\n}",
+      "sample_input": "Provide input as requested by the program.",
+      "sample_output": "Output depends on the entered input.",
+      "solution_status": "Needs full question-specific solution"
+    },
+    {
+      "id": "03_switch_case_02",
+      "question": "Input a number from 1 to 12 and display the corresponding month.",
+      "algorithm": "Read the required input; apply the condition or repetition method specified in the question; display the result.",
+      "flowchart": "Start → Input → Process/Decision/Loop → Display result → End",
+      "language": "C",
+      "standard": "C17",
+      "solution": "/* Solution to be added for this question. */\n#include <stdio.h>\nint main(void) {\n    /* Implement the stated algorithm here. */\n    return 0;\n}",
+      "sample_input": "Provide input as requested by the program.",
+      "sample_output": "Output depends on the entered input.",
+      "solution_status": "Needs full question-specific solution"
+    },
+    {
+      "id": "03_switch_case_03",
+      "question": "Create a simple calculator for +, -, * and / using switch-case.",
+      "algorithm": "Read the required input; apply the condition or repetition method specified in the question; display the result.",
+      "flowchart": "Start → Input → Process/Decision/Loop → Display result → End",
+      "language": "C",
+      "standard": "C17",
+      "solution": "/* Solution to be added for this question. */\n#include <stdio.h>\nint main(void) {\n    /* Implement the stated algorithm here. */\n    return 0;\n}",
+      "sample_input": "Provide input as requested by the program.",
+      "sample_output": "Output depends on the entered input.",
+      "solution_status": "Needs full question-specific solution"
+    },
+    {
+      "id": "03_switch_case_04",
+      "question": "Input a character and determine whether it is a vowel or consonant.",
+      "algorithm": "Read the required input; apply the condition or repetition method specified in the question; display the result.",
+      "flowchart": "Start → Input → Process/Decision/Loop → Display result → End",
+      "language": "C",
+      "standard": "C17",
+      "solution": "/* Solution to be added for this question. */\n#include <stdio.h>\nint main(void) {\n    /* Implement the stated algorithm here. */\n    return 0;\n}",
+      "sample_input": "Provide input as requested by the program.",
+      "sample_output": "Output depends on the entered input.",
+      "solution_status": "Needs full question-specific solution"
+    },
+    {
+      "id": "03_switch_case_05",
+      "question": "Input a character representing a traffic signal: R = Stop, Y = Wait, G = Go.",
+      "algorithm": "Read the required input; apply the condition or repetition method specified in the question; display the result.",
+      "flowchart": "Start → Input → Process/Decision/Loop → Display result → End",
+      "language": "C",
+      "standard": "C17",
+      "solution": "/* Solution to be added for this question. */\n#include <stdio.h>\nint main(void) {\n    /* Implement the stated algorithm here. */\n    return 0;\n}",
+      "sample_input": "Provide input as requested by the program.",
+      "sample_output": "Output depends on the entered input.",
+      "solution_status": "Needs full question-specific solution"
+    },
+    {
+      "id": "03_switch_case_06",
+      "question": "Create a menu-driven program with Find Square, Find Cube, Find Even/Odd and Exit.",
+      "algorithm": "Read the required input; apply the condition or repetition method specified in the question; display the result.",
+      "flowchart": "Start → Input → Process/Decision/Loop → Display result → End",
+      "language": "C",
+      "standard": "C17",
+      "solution": "/* Solution to be added for this question. */\n#include <stdio.h>\nint main(void) {\n    /* Implement the stated algorithm here. */\n    return 0;\n}",
+      "sample_input": "Provide input as requested by the program.",
+      "sample_output": "Output depends on the entered input.",
+      "solution_status": "Needs full question-specific solution"
+    },
+    {
+      "id": "03_switch_case_07",
+      "question": "Create a simple student result menu: Enter Marks, Display Total, Display Average and Exit.",
+      "algorithm": "Read the required input; apply the condition or repetition method specified in the question; display the result.",
+      "flowchart": "Start → Input → Process/Decision/Loop → Display result → End",
+      "language": "C",
+      "standard": "C17",
+      "solution": "/* Solution to be added for this question. */\n#include <stdio.h>\nint main(void) {\n    /* Implement the stated algorithm here. */\n    return 0;\n}",
+      "sample_input": "Provide input as requested by the program.",
+      "sample_output": "Output depends on the entered input.",
+      "solution_status": "Needs full question-specific solution"
+    },
+    {
+      "id": "03_switch_case_08",
+      "question": "Create a simple ATM menu: Check Balance, Deposit, Withdraw and Exit. Validate the withdrawal amount.",
+      "algorithm": "Read the required input; apply the condition or repetition method specified in the question; display the result.",
+      "flowchart": "Start → Input → Process/Decision/Loop → Display result → End",
+      "language": "C",
+      "standard": "C17",
+      "solution": "/* Solution to be added for this question. */\n#include <stdio.h>\nint main(void) {\n    /* Implement the stated algorithm here. */\n    return 0;\n}",
+      "sample_input": "Provide input as requested by the program.",
+      "sample_output": "Output depends on the entered input.",
+      "solution_status": "Needs full question-specific solution"
+    }
+  ]
+}

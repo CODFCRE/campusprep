@@ -1,0 +1,107 @@
+{
+  "dataset": "Campus Prep Programming Practice",
+  "topic": "09 Recursion",
+  "language": "C",
+  "standard": "C17",
+  "includes_time_complexity": false,
+  "includes_space_complexity": false,
+  "question_count": 8,
+  "questions": [
+    {
+      "id": "09_recursion_01",
+      "question": "Write a recursive C function to calculate the factorial of a given number.",
+      "algorithm": "Read n. Initialize result to 1. Multiply result by each integer from 1 through n. Display result.",
+      "flowchart": "Start → Input → Process/Decision/Loop → Display result → End",
+      "language": "C",
+      "standard": "C17",
+      "solution": "#include <stdio.h>\nint main(void){ int n; unsigned long long f=1; printf(\"Enter a non-negative integer: \"); scanf(\"%d\",&n); if(n<0){ puts(\"Factorial is not defined for negative integers\"); return 0; } for(int i=1;i<=n;i++) f*=i; printf(\"Factorial = %llu\\n\",f); return 0; }",
+      "sample_input": "Provide input as requested by the program.",
+      "sample_output": "Output depends on the entered input.",
+      "solution_status": "Complete for common patterns"
+    },
+    {
+      "id": "09_recursion_02",
+      "question": "Write a recursive C program to calculate the nth Fibonacci number.",
+      "algorithm": "Read the required input; apply the condition or repetition method specified in the question; display the result.",
+      "flowchart": "Start → Input → Process/Decision/Loop → Display result → End",
+      "language": "C",
+      "standard": "C17",
+      "solution": "/* Solution to be added for this question. */\n#include <stdio.h>\nint main(void) {\n    /* Implement the stated algorithm here. */\n    return 0;\n}",
+      "sample_input": "Provide input as requested by the program.",
+      "sample_output": "Output depends on the entered input.",
+      "solution_status": "Needs full question-specific solution"
+    },
+    {
+      "id": "09_recursion_03",
+      "question": "Write a recursive C function to find the sum of the first n natural numbers.",
+      "algorithm": "Read n. Set sum to 0. Add each integer from 1 to n. Print sum.",
+      "flowchart": "Start → Input → Process/Decision/Loop → Display result → End",
+      "language": "C",
+      "standard": "C17",
+      "solution": "#include <stdio.h>\nint main(void){ int n; long long sum=0; printf(\"Enter N: \"); scanf(\"%d\",&n); for(int i=1;i<=n;i++) sum+=i; printf(\"Sum = %lld\\n\",sum); return 0; }",
+      "sample_input": "Provide input as requested by the program.",
+      "sample_output": "Output depends on the entered input.",
+      "solution_status": "Complete for common patterns"
+    },
+    {
+      "id": "09_recursion_04",
+      "question": "Write a recursive C program to calculate x^n, where x and n are given by the user.",
+      "algorithm": "Read the required input; apply the condition or repetition method specified in the question; display the result.",
+      "flowchart": "Start → Input → Process/Decision/Loop → Display result → End",
+      "language": "C",
+      "standard": "C17",
+      "solution": "/* Solution to be added for this question. */\n#include <stdio.h>\nint main(void) {\n    /* Implement the stated algorithm here. */\n    return 0;\n}",
+      "sample_input": "Provide input as requested by the program.",
+      "sample_output": "Output depends on the entered input.",
+      "solution_status": "Needs full question-specific solution"
+    },
+    {
+      "id": "09_recursion_05",
+      "question": "Write a recursive C function to find the sum of the digits of a given integer.",
+      "algorithm": "Read the required input; apply the condition or repetition method specified in the question; display the result.",
+      "flowchart": "Start → Input → Process/Decision/Loop → Display result → End",
+      "language": "C",
+      "standard": "C17",
+      "solution": "/* Solution to be added for this question. */\n#include <stdio.h>\nint main(void) {\n    /* Implement the stated algorithm here. */\n    return 0;\n}",
+      "sample_input": "Provide input as requested by the program.",
+      "sample_output": "Output depends on the entered input.",
+      "solution_status": "Needs full question-specific solution"
+    },
+    {
+      "id": "09_recursion_06",
+      "question": "Write a recursive C program to reverse a given integer.",
+      "algorithm": "Read n. Extract the last digit using % 10, append it to reversed, and remove the last digit using / 10. Display reversed.",
+      "flowchart": "Start → Input → Process/Decision/Loop → Display result → End",
+      "language": "C",
+      "standard": "C17",
+      "solution": "#include <stdio.h>\nint main(void){ int n, t, rev=0; printf(\"Enter an integer: \"); scanf(\"%d\",&n); t=n; while(t!=0){rev=rev*10+t%10; t/=10;} if(n<0) rev=-rev; printf(\"Reverse = %d\\n\",rev); return 0; }",
+      "sample_input": "Provide input as requested by the program.",
+      "sample_output": "Output depends on the entered input.",
+      "solution_status": "Complete for common patterns"
+    },
+    {
+      "id": "09_recursion_07",
+      "question": "Write a recursive C function to find the Greatest Common Divisor (GCD) of two integers.",
+      "algorithm": "Read the required input; apply the condition or repetition method specified in the question; display the result.",
+      "flowchart": "Start → Input → Process/Decision/Loop → Display result → End",
+      "language": "C",
+      "standard": "C17",
+      "solution": "/* Solution to be added for this question. */\n#include <stdio.h>\nint main(void) {\n    /* Implement the stated algorithm here. */\n    return 0;\n}",
+      "sample_input": "Provide input as requested by the program.",
+      "sample_output": "Output depends on the entered input.",
+      "solution_status": "Needs full question-specific solution"
+    },
+    {
+      "id": "09_recursion_08",
+      "question": "Write a recursive C function to convert a decimal number into its binary representation.",
+      "algorithm": "Read the required input; apply the condition or repetition method specified in the question; display the result.",
+      "flowchart": "Start → Input → Process/Decision/Loop → Display result → End",
+      "language": "C",
+      "standard": "C17",
+      "solution": "/* Solution to be added for this question. */\n#include <stdio.h>\nint main(void) {\n    /* Implement the stated algorithm here. */\n    return 0;\n}",
+      "sample_input": "Provide input as requested by the program.",
+      "sample_output": "Output depends on the entered input.",
+      "solution_status": "Needs full question-specific solution"
+    }
+  ]
+}

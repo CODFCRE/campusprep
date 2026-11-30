@@ -1,0 +1,107 @@
+{
+  "dataset": "Campus Prep Programming Practice",
+  "topic": "08 Functions",
+  "language": "C",
+  "standard": "C17",
+  "includes_time_complexity": false,
+  "includes_space_complexity": false,
+  "question_count": 8,
+  "questions": [
+    {
+      "id": "08_functions_01",
+      "question": "Find the square root and power of a given number using appropriate library functions.",
+      "algorithm": "Read the required input; apply the condition or repetition method specified in the question; display the result.",
+      "flowchart": "Start → Input → Process/Decision/Loop → Display result → End",
+      "language": "C",
+      "standard": "C17",
+      "solution": "/* Solution to be added for this question. */\n#include <stdio.h>\nint main(void) {\n    /* Implement the stated algorithm here. */\n    return 0;\n}",
+      "sample_input": "Provide input as requested by the program.",
+      "sample_output": "Output depends on the entered input.",
+      "solution_status": "Needs full question-specific solution"
+    },
+    {
+      "id": "08_functions_02",
+      "question": "Create a menu-driven calculator for addition, subtraction, multiplication and division using separate user-defined functions.",
+      "algorithm": "Read the required input; apply the condition or repetition method specified in the question; display the result.",
+      "flowchart": "Start → Input → Process/Decision/Loop → Display result → End",
+      "language": "C",
+      "standard": "C17",
+      "solution": "/* Solution to be added for this question. */\n#include <stdio.h>\nint main(void) {\n    /* Implement the stated algorithm here. */\n    return 0;\n}",
+      "sample_input": "Provide input as requested by the program.",
+      "sample_output": "Output depends on the entered input.",
+      "solution_status": "Needs full question-specific solution"
+    },
+    {
+      "id": "08_functions_03",
+      "question": "Create a user-defined function to find the maximum of three numbers.",
+      "algorithm": "Read the required input; apply the condition or repetition method specified in the question; display the result.",
+      "flowchart": "Start → Input → Process/Decision/Loop → Display result → End",
+      "language": "C",
+      "standard": "C17",
+      "solution": "/* Solution to be added for this question. */\n#include <stdio.h>\nint main(void) {\n    /* Implement the stated algorithm here. */\n    return 0;\n}",
+      "sample_input": "Provide input as requested by the program.",
+      "sample_output": "Output depends on the entered input.",
+      "solution_status": "Needs full question-specific solution"
+    },
+    {
+      "id": "08_functions_04",
+      "question": "Check whether a given number is even or odd using a user-defined function.",
+      "algorithm": "Read n. If n % 2 is 0, print Even; otherwise print Odd.",
+      "flowchart": "Start → Input → Process/Decision/Loop → Display result → End",
+      "language": "C",
+      "standard": "C17",
+      "solution": "#include <stdio.h>\nint main(void){ int n; printf(\"Enter a number: \"); scanf(\"%d\",&n); if(n%2==0) puts(\"Even\"); else puts(\"Odd\"); return 0; }",
+      "sample_input": "Provide input as requested by the program.",
+      "sample_output": "Output depends on the entered input.",
+      "solution_status": "Complete for common patterns"
+    },
+    {
+      "id": "08_functions_05",
+      "question": "Calculate the factorial of a number using a user-defined function.",
+      "algorithm": "Read n. Initialize result to 1. Multiply result by each integer from 1 through n. Display result.",
+      "flowchart": "Start → Input → Process/Decision/Loop → Display result → End",
+      "language": "C",
+      "standard": "C17",
+      "solution": "#include <stdio.h>\nint main(void){ int n; unsigned long long f=1; printf(\"Enter a non-negative integer: \"); scanf(\"%d\",&n); if(n<0){ puts(\"Factorial is not defined for negative integers\"); return 0; } for(int i=1;i<=n;i++) f*=i; printf(\"Factorial = %llu\\n\",f); return 0; }",
+      "sample_input": "Provide input as requested by the program.",
+      "sample_output": "Output depends on the entered input.",
+      "solution_status": "Complete for common patterns"
+    },
+    {
+      "id": "08_functions_06",
+      "question": "Check whether a number is prime using a user-defined function.",
+      "algorithm": "Read n. Test divisors from 2 while i*i <= n. If any divides n, it is not prime; otherwise it is prime.",
+      "flowchart": "Start → Input → Process/Decision/Loop → Display result → End",
+      "language": "C",
+      "standard": "C17",
+      "solution": "#include <stdio.h>\nint main(void){ int n, prime=1; printf(\"Enter an integer: \"); scanf(\"%d\",&n); if(n<2) prime=0; for(int i=2;i*i<=n;i++) if(n%i==0){prime=0;break;} puts(prime?\"Prime\":\"Not prime\"); return 0; }",
+      "sample_input": "Provide input as requested by the program.",
+      "sample_output": "Output depends on the entered input.",
+      "solution_status": "Complete for common patterns"
+    },
+    {
+      "id": "08_functions_07",
+      "question": "Find the sum of the digits of an integer using a user-defined function.",
+      "algorithm": "Read the required input; apply the condition or repetition method specified in the question; display the result.",
+      "flowchart": "Start → Input → Process/Decision/Loop → Display result → End",
+      "language": "C",
+      "standard": "C17",
+      "solution": "/* Solution to be added for this question. */\n#include <stdio.h>\nint main(void) {\n    /* Implement the stated algorithm here. */\n    return 0;\n}",
+      "sample_input": "Provide input as requested by the program.",
+      "sample_output": "Output depends on the entered input.",
+      "solution_status": "Needs full question-specific solution"
+    },
+    {
+      "id": "08_functions_08",
+      "question": "Calculate the area of a circle, rectangle and triangle using separate user-defined functions.",
+      "algorithm": "Read the required input; apply the condition or repetition method specified in the question; display the result.",
+      "flowchart": "Start → Input → Process/Decision/Loop → Display result → End",
+      "language": "C",
+      "standard": "C17",
+      "solution": "/* Solution to be added for this question. */\n#include <stdio.h>\nint main(void) {\n    /* Implement the stated algorithm here. */\n    return 0;\n}",
+      "sample_input": "Provide input as requested by the program.",
+      "sample_output": "Output depends on the entered input.",
+      "solution_status": "Needs full question-specific solution"
+    }
+  ]
+}

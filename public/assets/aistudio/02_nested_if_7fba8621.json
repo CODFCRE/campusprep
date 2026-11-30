@@ -1,0 +1,119 @@
+{
+  "dataset": "Campus Prep Programming Practice",
+  "topic": "02 Nested If",
+  "language": "C",
+  "standard": "C17",
+  "includes_time_complexity": false,
+  "includes_space_complexity": false,
+  "question_count": 9,
+  "questions": [
+    {
+      "id": "02_nested_if_01",
+      "question": "Find the largest of three numbers using nested if.",
+      "algorithm": "Read the required input; apply the condition or repetition method specified in the question; display the result.",
+      "flowchart": "Start → Input → Process/Decision/Loop → Display result → End",
+      "language": "C",
+      "standard": "C17",
+      "solution": "/* Solution to be added for this question. */\n#include <stdio.h>\nint main(void) {\n    /* Implement the stated algorithm here. */\n    return 0;\n}",
+      "sample_input": "Provide input as requested by the program.",
+      "sample_output": "Output depends on the entered input.",
+      "solution_status": "Needs full question-specific solution"
+    },
+    {
+      "id": "02_nested_if_02",
+      "question": "Find the smallest of three numbers using nested if.",
+      "algorithm": "Read the required input; apply the condition or repetition method specified in the question; display the result.",
+      "flowchart": "Start → Input → Process/Decision/Loop → Display result → End",
+      "language": "C",
+      "standard": "C17",
+      "solution": "/* Solution to be added for this question. */\n#include <stdio.h>\nint main(void) {\n    /* Implement the stated algorithm here. */\n    return 0;\n}",
+      "sample_input": "Provide input as requested by the program.",
+      "sample_output": "Output depends on the entered input.",
+      "solution_status": "Needs full question-specific solution"
+    },
+    {
+      "id": "02_nested_if_03",
+      "question": "Find the largest of three numbers, considering the possibility that two or more numbers may be equal.",
+      "algorithm": "Read the required input; apply the condition or repetition method specified in the question; display the result.",
+      "flowchart": "Start → Input → Process/Decision/Loop → Display result → End",
+      "language": "C",
+      "standard": "C17",
+      "solution": "/* Solution to be added for this question. */\n#include <stdio.h>\nint main(void) {\n    /* Implement the stated algorithm here. */\n    return 0;\n}",
+      "sample_input": "Provide input as requested by the program.",
+      "sample_output": "Output depends on the entered input.",
+      "solution_status": "Needs full question-specific solution"
+    },
+    {
+      "id": "02_nested_if_04",
+      "question": "Input marks in three subjects and check whether the student has passed all three subjects. Passing mark in each subject is 40.",
+      "algorithm": "Read the required input; apply the condition or repetition method specified in the question; display the result.",
+      "flowchart": "Start → Input → Process/Decision/Loop → Display result → End",
+      "language": "C",
+      "standard": "C17",
+      "solution": "/* Solution to be added for this question. */\n#include <stdio.h>\nint main(void) {\n    /* Implement the stated algorithm here. */\n    return 0;\n}",
+      "sample_input": "Provide input as requested by the program.",
+      "sample_output": "Output depends on the entered input.",
+      "solution_status": "Needs full question-specific solution"
+    },
+    {
+      "id": "02_nested_if_05",
+      "question": "If the student passes all subjects, check whether the average marks are 60 or above and display the appropriate message.",
+      "algorithm": "Read the required input; apply the condition or repetition method specified in the question; display the result.",
+      "flowchart": "Start → Input → Process/Decision/Loop → Display result → End",
+      "language": "C",
+      "standard": "C17",
+      "solution": "/* Solution to be added for this question. */\n#include <stdio.h>\nint main(void) {\n    /* Implement the stated algorithm here. */\n    return 0;\n}",
+      "sample_input": "Provide input as requested by the program.",
+      "sample_output": "Output depends on the entered input.",
+      "solution_status": "Needs full question-specific solution"
+    },
+    {
+      "id": "02_nested_if_06",
+      "question": "Input a person's age. If the person is 18 or above, check whether the person is 30 or above and display the appropriate category.",
+      "algorithm": "Read the required input; apply the condition or repetition method specified in the question; display the result.",
+      "flowchart": "Start → Input → Process/Decision/Loop → Display result → End",
+      "language": "C",
+      "standard": "C17",
+      "solution": "/* Solution to be added for this question. */\n#include <stdio.h>\nint main(void) {\n    /* Implement the stated algorithm here. */\n    return 0;\n}",
+      "sample_input": "Provide input as requested by the program.",
+      "sample_output": "Output depends on the entered input.",
+      "solution_status": "Needs full question-specific solution"
+    },
+    {
+      "id": "02_nested_if_07",
+      "question": "Input a number. If it is positive, check whether it is even or odd.",
+      "algorithm": "Read n. If n % 2 is 0, print Even; otherwise print Odd.",
+      "flowchart": "Start → Input → Process/Decision/Loop → Display result → End",
+      "language": "C",
+      "standard": "C17",
+      "solution": "#include <stdio.h>\nint main(void){ int n; printf(\"Enter a number: \"); scanf(\"%d\",&n); if(n%2==0) puts(\"Even\"); else puts(\"Odd\"); return 0; }",
+      "sample_input": "Provide input as requested by the program.",
+      "sample_output": "Output depends on the entered input.",
+      "solution_status": "Complete for common patterns"
+    },
+    {
+      "id": "02_nested_if_08",
+      "question": "Input three numbers and determine whether they are all equal, two are equal, or all are different.",
+      "algorithm": "Read the required input; apply the condition or repetition method specified in the question; display the result.",
+      "flowchart": "Start → Input → Process/Decision/Loop → Display result → End",
+      "language": "C",
+      "standard": "C17",
+      "solution": "/* Solution to be added for this question. */\n#include <stdio.h>\nint main(void) {\n    /* Implement the stated algorithm here. */\n    return 0;\n}",
+      "sample_input": "Provide input as requested by the program.",
+      "sample_output": "Output depends on the entered input.",
+      "solution_status": "Needs full question-specific solution"
+    },
+    {
+      "id": "02_nested_if_09",
+      "question": "Input a student's marks. If marks are 40 or above, further check whether marks are 60 or above.",
+      "algorithm": "Read the required input; apply the condition or repetition method specified in the question; display the result.",
+      "flowchart": "Start → Input → Process/Decision/Loop → Display result → End",
+      "language": "C",
+      "standard": "C17",
+      "solution": "/* Solution to be added for this question. */\n#include <stdio.h>\nint main(void) {\n    /* Implement the stated algorithm here. */\n    return 0;\n}",
+      "sample_input": "Provide input as requested by the program.",
+      "sample_output": "Output depends on the entered input.",
+      "solution_status": "Needs full question-specific solution"
+    }
+  ]
+}
