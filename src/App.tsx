@@ -9,7 +9,6 @@ import {
   StudentProgressData,
   TestAttemptRecord,
 } from './types';
-import { CURRENT_STUDENT } from './data/mockData';
 import { WelcomeView } from './components/auth/WelcomeView';
 import { LoginView } from './components/auth/LoginView';
 import { RegisterView } from './components/auth/RegisterView';
@@ -29,6 +28,24 @@ const EMPTY_PROGRESS: StudentProgressData = {
   solvedProblemIds: [],
   interviewReports: [],
   interviewPrepCompletedIds: [],
+};
+
+const EMPTY_STUDENT_PROFILE: RegisteredUser = {
+  id: '',
+  name: '',
+  email: '',
+  phone: '',
+  asuId: '',
+  college: '',
+  degree: '',
+  semester: '',
+  gpa: 0,
+  targetRole: '',
+  targetCompany: '',
+  skills: [],
+  targetCompanies: [],
+  placementCycle: '',
+  avatarUrl: '',
 };
 
 const VALID_DASHBOARD_SECTIONS: DashboardSection[] = [
@@ -102,7 +119,7 @@ export default function App() {
   );
   const [profileEditMode, setProfileEditMode] = useState(false);
 
-  const [currentUser, setCurrentUser] = useState<RegisteredUser>(CURRENT_STUDENT);
+  const [currentUser, setCurrentUser] = useState<RegisteredUser>(EMPTY_STUDENT_PROFILE);
   const [authToken, setAuthToken] = useState<string | null>(null);
   const [prefilledEmail, setPrefilledEmail] = useState('');
   const [registrationMessage, setRegistrationMessage] = useState<string | null>(null);
@@ -342,6 +359,7 @@ export default function App() {
 
   const handleSignOut = () => {
     setAuthToken(null);
+    setCurrentUser(EMPTY_STUDENT_PROFILE);
     setProgress(EMPTY_PROGRESS);
     setCurrentRoute('/');
     setDashboardSection('overall');
