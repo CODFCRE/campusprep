@@ -1,6 +1,14 @@
-import type { IncomingMessage, ServerResponse } from 'node:http';
-import vercelApiHandler from '../src/server/vercelApi';
+import 'dotenv/config';
+import express from 'express';
+import { createApiApp } from '../src/server/createApiApp';
 
-export default function handler(req: IncomingMessage, res: ServerResponse) {
-  return vercelApiHandler(req, res);
-}
+const app = express();
+app.use((req, _res, next) => {
+  if (req.url && !req.url.startsWith('/api')) {
+    req.url = req.url.startsWith('/') ? `/api${req.url}` : `/api/${req.url}`;
+  }
+  next();
+});
+app.use(createApiApp());
+
+export default app;
