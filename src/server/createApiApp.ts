@@ -365,6 +365,12 @@ export function createApiApp(): Express {
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
   app.use(express.json({ limit: '500kb' }));
+  app.use((req: Request, _res: Response, next: NextFunction) => {
+    if (req.url && !req.url.startsWith('/api')) {
+      req.url = req.url.startsWith('/') ? `/api${req.url}` : `/api/${req.url}`;
+    }
+    next();
+  });
 
   app.use('/api', async (req: Request, _res: Response, next: NextFunction) => {
     try {
