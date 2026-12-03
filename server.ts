@@ -1,5 +1,5 @@
+import 'dotenv/config';
 import crypto from 'node:crypto';
-import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
 import type { Request, Response, NextFunction } from 'express';
@@ -15,7 +15,6 @@ import {
   validatePasswordStrength,
 } from './src/data/registrationConfig.ts';
 import type {
-  RegisteredUser,
   TestAttemptRecord,
   CompletedInterviewReport,
   StudentProgressData,
@@ -32,58 +31,29 @@ import {
   checkRequiredConstruct,
   evaluateJudgeCaseOutput,
 } from './src/utils/cEvaluator.ts';
-
-interface StoredStudentRecord {
-  id: string;
-  fullName: string;
-  email: string;
-  emailNormalized: string;
-  phone: string;
-  phoneNormalized: string;
-  enrollmentNumber: string;
-  enrollmentNormalized: string;
-  programme: string;
-  branch: string;
-  graduationYear: number;
-  passwordHash: string;
-  acceptedTerms: boolean;
-  acceptedTermsAt: string;
-  verification: {
-    emailVerified: boolean;
-    phoneVerified: boolean;
-    otpPhaseEnabled: boolean;
-    otpPendingNotice: string;
-  };
-  asuId: string;
-  college: string;
-  degree: string;
-  semester: string;
-  gpa: number;
-  targetRole: string;
-  targetCompany: string;
-  skills?: string[];
-  targetCompanies?: string[];
-  aptitudeAttempts?: TestAttemptRecord[];
-  solvedProblemIds?: string[];
-  interviewReports?: CompletedInterviewReport[];
-  interviewPrepCompletedIds?: string[];
-  placementCycle: string;
-  avatarUrl: string;
-  createdAt: string;
-}
+import {
+  extractProgress,
+  findStudentByEmail,
+  findStudentById,
+  getStorageMode,
+  initStudentRepository,
+  markCodingQuestionSolved,
+  recordAptitudeAttempt,
+  recordInterviewReport,
+  registerStudent,
+  sanitizeStudent,
+  toggleInterviewPrepTopic,
+  updateStudentProfile,
+  updateStudentTargetCompanies,
+  type StoredStudentRecord,
+} from './src/db/studentRepository.ts';
 
 const PORT = Number(process.env.PORT) || 3000;
 const BASE_DIR = path.resolve(import.meta.dirname);
-const DATA_DIR = path.resolve(BASE_DIR, 'data');
-const STUDENTS_FILE = path.resolve(DATA_DIR, 'students.json');
 const SESSION_SECRET =
   process.env.AUTH_SESSION_SECRET && process.env.AUTH_SESSION_SECRET.trim().length >= 16
     ? process.env.AUTH_SESSION_SECRET.trim()
     : crypto.randomBytes(32).toString('hex');
-
-if (!STUDENTS_FILE.startsWith(DATA_DIR + path.sep)) {
-  throw new Error('Invalid student storage path configuration.');
-}
 
 function hashPassword(password: string): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -153,124 +123,6 @@ function verifySessionToken(token: string): { sub: string; email: string } | nul
   } catch {
     return null;
   }
-}
-
-function sanitizeStudent(record: StoredStudentRecord): RegisteredUser {
-  const targetCompanies = Array.isArray(record.targetCompanies) ? record.targetCompanies : [];
-  const skills = Array.isArray(record.skills) ? record.skills : [];
-  return {
-    id: record.id,
-    name: record.fullName,
-    email: record.email,
-    phone: record.phone,
-    enrollmentNumber: record.enrollmentNumber,
-    programme: record.programme,
-    branch: record.branch,
-    graduationYear: record.graduationYear,
-    acceptedTerms: record.acceptedTerms,
-    verification: {
-      emailVerified: record.verification?.emailVerified ?? false,
-      phoneVerified: record.verification?.phoneVerified ?? false,
-      otpPhaseEnabled: record.verification?.otpPhaseEnabled ?? false,
-    },
-    asuId: record.asuId,
-    college: record.college,
-    degree: record.degree,
-    semester: record.semester,
-    gpa: record.gpa,
-    targetRole: record.targetRole,
-    targetCompany:
-      targetCompanies.length > 0 ? targetCompanies.join(' / ') : record.targetCompany,
-    skills,
-    targetCompanies,
-    placementCycle: record.placementCycle,
-    avatarUrl: '',
-  };
-}
-
-function extractProgress(record: StoredStudentRecord): StudentProgressData {
-  return {
-    aptitudeAttempts: Array.isArray(record.aptitudeAttempts) ? record.aptitudeAttempts : [],
-    solvedProblemIds: Array.isArray(record.solvedProblemIds) ? record.solvedProblemIds : [],
-    interviewReports: Array.isArray(record.interviewReports) ? record.interviewReports : [],
-    interviewPrepCompletedIds: Array.isArray(record.interviewPrepCompletedIds)
-      ? record.interviewPrepCompletedIds
-      : [],
-  };
-}
-
-async function ensureStudentStore(): Promise<StoredStudentRecord[]> {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-  if (!fs.existsSync(STUDENTS_FILE)) {
-    const demoSeedPasswordHash = await hashPassword(
-      process.env.DEMO_STUDENT_PASSWORD || 'password123'
-    );
-    const seedStudent: StoredStudentRecord = {
-      id: 'stu-demo-001',
-      fullName: 'Devin Chen',
-      email: 'devin.chen@asu.edu',
-      emailNormalized: 'devin.chen@asu.edu',
-      phone: '+1 (480) 555-0192',
-      phoneNormalized: normalizePhoneForComparison('+1 (480) 555-0192'),
-      enrollmentNumber: 'CP20260001',
-      enrollmentNormalized: 'CP20260001',
-      programme: 'B.Tech',
-      branch: 'Computer Science and Engineering (CSE)',
-      graduationYear: 2028,
-      passwordHash: demoSeedPasswordHash,
-      acceptedTerms: true,
-      acceptedTermsAt: '2026-09-01T00:00:00.000Z',
-      verification: {
-        emailVerified: false,
-        phoneVerified: false,
-        otpPhaseEnabled: false,
-        otpPendingNotice: 'OTP verification disabled in current phase',
-      },
-      asuId: '1228490192',
-      college: 'Campus Prep Institute of Technology',
-      degree: 'B.Tech — Computer Science and Engineering (CSE)',
-      semester: '4th',
-      gpa: 3.88,
-      targetRole: 'Software Development Engineer Intern',
-      targetCompany: '',
-      skills: [],
-      targetCompanies: [],
-      aptitudeAttempts: [],
-      solvedProblemIds: [],
-      interviewReports: [],
-      interviewPrepCompletedIds: [],
-      placementCycle: 'Class of 2028 Placement Cycle',
-      avatarUrl: '',
-      createdAt: '2026-09-01T00:00:00.000Z',
-    };
-    writeStudentsAtomically([seedStudent]);
-    return [seedStudent];
-  }
-
-  const raw = fs.readFileSync(STUDENTS_FILE, 'utf8');
-  const parsed = JSON.parse(raw);
-  return Array.isArray(parsed) ? parsed : [];
-}
-
-function writeStudentsAtomically(records: StoredStudentRecord[]): void {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-  const tempFile = path.resolve(DATA_DIR, `students.${crypto.randomBytes(6).toString('hex')}.tmp`);
-  if (!tempFile.startsWith(DATA_DIR + path.sep)) {
-    throw new Error('Invalid temp file path.');
-  }
-  fs.writeFileSync(tempFile, JSON.stringify(records, null, 2), 'utf8');
-  fs.renameSync(tempFile, STUDENTS_FILE);
-}
-
-let storeMutex: Promise<unknown> = Promise.resolve();
-function withStoreLock<T>(fn: () => Promise<T>): Promise<T> {
-  const next = storeMutex.then(fn, fn);
-  storeMutex = next.catch(() => undefined);
-  return next;
 }
 
 function getAuthenticatedStudentId(req: Request): string | null {
@@ -484,14 +336,18 @@ async function executeCInSandbox(
 }
 
 async function startServer() {
-  await ensureStudentStore();
+  await initStudentRepository(hashPassword);
 
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '500kb' }));
 
   app.get('/api/health', (_req: Request, res: Response) => {
-    res.json({ status: 'ok', service: 'Campus Prep Auth API' });
+    res.json({
+      status: 'ok',
+      service: 'Campus Prep Auth API',
+      storage: getStorageMode(),
+    });
   });
 
   app.get('/api/auth/options', (_req: Request, res: Response) => {
@@ -607,110 +463,63 @@ async function startServer() {
       const phoneNormalized = normalizePhoneForComparison(phone);
       const enrollmentNormalized = enrollmentNumber.toUpperCase();
 
-      const result = await withStoreLock(async () => {
-        const students = await ensureStudentStore();
+      const passwordHash = await hashPassword(password);
+      const now = new Date().toISOString();
+      const shortBranch = branch.replace(/\s*\([^)]*\)/, '');
 
-        const duplicateEmail = students.find((s) => s.emailNormalized === emailNormalized);
-        if (duplicateEmail) {
-          return {
-            status: 409 as const,
-            payload: {
-              success: false,
-              error: 'An account with this email address already exists.',
-              fieldErrors: {
-                email: 'This email address is already registered.',
-              },
-            },
-          };
-        }
+      const newRecord: StoredStudentRecord = {
+        id: `stu-${crypto.randomUUID()}`,
+        fullName,
+        email,
+        emailNormalized,
+        phone,
+        phoneNormalized,
+        enrollmentNumber,
+        enrollmentNormalized,
+        programme,
+        branch,
+        graduationYear,
+        passwordHash,
+        acceptedTerms: true,
+        acceptedTermsAt: now,
+        verification: {
+          emailVerified: false,
+          phoneVerified: false,
+          otpPhaseEnabled: false,
+          otpPendingNotice: 'OTP verification reserved for future release',
+        },
+        asuId: enrollmentNumber,
+        college: 'Campus Prep Engineering Portal',
+        degree: `${programme} — ${shortBranch}`,
+        semester,
+        gpa: 0,
+        targetRole: 'Software Development Engineer',
+        targetCompany: '',
+        skills: [],
+        targetCompanies: [],
+        aptitudeAttempts: [],
+        solvedProblemIds: [],
+        interviewReports: [],
+        interviewPrepCompletedIds: [],
+        placementCycle: `Batch of ${graduationYear} Placement Cycle`,
+        avatarUrl: '',
+        createdAt: now,
+      };
 
-        const duplicatePhone = students.find((s) => s.phoneNormalized === phoneNormalized);
-        if (duplicatePhone) {
-          return {
-            status: 409 as const,
-            payload: {
-              success: false,
-              error: 'An account with this phone number already exists.',
-              fieldErrors: {
-                phone: 'This phone number is already registered.',
-              },
-            },
-          };
-        }
+      const outcome = await registerStudent(newRecord, hashPassword);
+      if (outcome.status === 409) {
+        return res.status(409).json({
+          success: false,
+          error: outcome.error,
+          fieldErrors: outcome.fieldErrors,
+        });
+      }
 
-        const duplicateEnrollment = students.find(
-          (s) => s.enrollmentNormalized === enrollmentNormalized
-        );
-        if (duplicateEnrollment) {
-          return {
-            status: 409 as const,
-            payload: {
-              success: false,
-              error: 'This enrollment number is already registered.',
-              fieldErrors: {
-                enrollmentNumber: 'An account with this enrollment number already exists.',
-              },
-            },
-          };
-        }
-
-        const passwordHash = await hashPassword(password);
-        const now = new Date().toISOString();
-        const shortBranch = branch.replace(/\s*\([^)]*\)/, '');
-
-        const newRecord: StoredStudentRecord = {
-          id: `stu-${crypto.randomUUID()}`,
-          fullName,
-          email,
-          emailNormalized,
-          phone,
-          phoneNormalized,
-          enrollmentNumber,
-          enrollmentNormalized,
-          programme,
-          branch,
-          graduationYear,
-          passwordHash,
-          acceptedTerms: true,
-          acceptedTermsAt: now,
-          verification: {
-            emailVerified: false,
-            phoneVerified: false,
-            otpPhaseEnabled: false,
-            otpPendingNotice: 'OTP verification reserved for future release',
-          },
-          asuId: enrollmentNumber,
-          college: 'Campus Prep Engineering Portal',
-          degree: `${programme} — ${shortBranch}`,
-          semester,
-          gpa: 0,
-          targetRole: 'Software Development Engineer',
-          targetCompany: '',
-          skills: [],
-          targetCompanies: [],
-          aptitudeAttempts: [],
-          solvedProblemIds: [],
-          interviewReports: [],
-          interviewPrepCompletedIds: [],
-          placementCycle: `Batch of ${graduationYear} Placement Cycle`,
-          avatarUrl: '',
-          createdAt: now,
-        };
-
-        const updatedStudents = [newRecord, ...students];
-        writeStudentsAtomically(updatedStudents);
-
-        return {
-          status: 201 as const,
-          payload: {
-            success: true,
-            message: 'Your Campus Prep account has been created successfully!',
-            user: sanitizeStudent(newRecord),
-          },
-        };
+      return res.status(201).json({
+        success: true,
+        message: 'Your Campus Prep account has been created successfully!',
+        user: outcome.user,
       });
-
-      return res.status(result.status).json(result.payload);
     } catch (err) {
       console.error('Registration error:', err);
       return res.status(500).json({
@@ -733,8 +542,7 @@ async function startServer() {
         });
       }
 
-      const students = await ensureStudentStore();
-      const student = students.find((s) => s.emailNormalized === email);
+      const student = await findStudentByEmail(email, hashPassword);
 
       if (!student) {
         return res.status(401).json({
@@ -772,16 +580,20 @@ async function startServer() {
     if (!studentId) {
       return res.status(401).json({ success: false, error: 'Authentication required.' });
     }
-    const students = await ensureStudentStore();
-    const student = students.find((s) => s.id === studentId);
-    if (!student) {
-      return res.status(401).json({ success: false, error: 'Account not found.' });
+    try {
+      const account = await findStudentById(studentId, hashPassword);
+      if (!account) {
+        return res.status(401).json({ success: false, error: 'Account not found.' });
+      }
+      return res.json({
+        success: true,
+        user: account.user,
+        progress: account.progress,
+      });
+    } catch (err) {
+      console.error('Auth session fetch error:', err);
+      return res.status(500).json({ success: false, error: 'Unable to load account.' });
     }
-    return res.json({
-      success: true,
-      user: sanitizeStudent(student),
-      progress: extractProgress(student),
-    });
   });
 
   // Student Profile & Progress Endpoints (Protected by Bearer token)
@@ -790,16 +602,20 @@ async function startServer() {
     if (!studentId) {
       return res.status(401).json({ success: false, error: 'Authentication required.' });
     }
-    const students = await ensureStudentStore();
-    const student = students.find((s) => s.id === studentId);
-    if (!student) {
-      return res.status(404).json({ success: false, error: 'Student account not found.' });
+    try {
+      const account = await findStudentById(studentId, hashPassword);
+      if (!account) {
+        return res.status(404).json({ success: false, error: 'Student account not found.' });
+      }
+      return res.json({
+        success: true,
+        user: account.user,
+        progress: account.progress,
+      });
+    } catch (err) {
+      console.error('Student progress fetch error:', err);
+      return res.status(500).json({ success: false, error: 'Unable to load student progress.' });
     }
-    return res.json({
-      success: true,
-      user: sanitizeStudent(student),
-      progress: extractProgress(student),
-    });
   });
 
   app.put('/api/student/profile', async (req: Request, res: Response) => {
@@ -859,35 +675,21 @@ async function startServer() {
         )
       ).slice(0, 15);
 
-      const updatedUser = await withStoreLock(async () => {
-        const students = await ensureStudentStore();
-        const idx = students.findIndex((s) => s.id === studentId);
-        if (idx === -1) return null;
-
-        const existing = students[idx];
-        const shortBranch = branch.replace(/\s*\([^)]*\)/, '');
-        const nextRecord: StoredStudentRecord = {
-          ...existing,
+      const updatedUser = await updateStudentProfile(
+        studentId,
+        {
           fullName,
           college,
           programme,
           branch,
           graduationYear,
-          degree: `${programme} — ${shortBranch}`,
-          semester: semesterInput || existing.semester,
-          placementCycle: `Batch of ${graduationYear} Placement Cycle`,
-          targetRole: targetRole || existing.targetRole,
+          semester: semesterInput || undefined,
+          targetRole,
           skills,
           targetCompanies,
-          targetCompany: targetCompanies.join(' / '),
-          avatarUrl: '',
-        };
-
-        const nextStudents = [...students];
-        nextStudents[idx] = nextRecord;
-        writeStudentsAtomically(nextStudents);
-        return sanitizeStudent(nextRecord);
-      });
+        },
+        hashPassword
+      );
 
       if (!updatedUser) {
         return res.status(404).json({ success: false, error: 'Student account not found.' });
@@ -910,38 +712,33 @@ async function startServer() {
       return res.status(401).json({ success: false, error: 'Authentication required.' });
     }
 
-    const rawCompanies: unknown[] = Array.isArray(req.body?.targetCompanies)
-      ? req.body.targetCompanies
-      : [];
-    const targetCompanies: string[] = Array.from(
-      new Set<string>(
-        rawCompanies
-          .filter((c: unknown): c is string => typeof c === 'string')
-          .map((c: string) => c.trim())
-          .filter((c: string) => c.length > 0 && c.length <= 50)
-      )
-    ).slice(0, 15);
+    try {
+      const rawCompanies: unknown[] = Array.isArray(req.body?.targetCompanies)
+        ? req.body.targetCompanies
+        : [];
+      const targetCompanies: string[] = Array.from(
+        new Set<string>(
+          rawCompanies
+            .filter((c: unknown): c is string => typeof c === 'string')
+            .map((c: string) => c.trim())
+            .filter((c: string) => c.length > 0 && c.length <= 50)
+        )
+      ).slice(0, 15);
 
-    const updatedUser = await withStoreLock(async () => {
-      const students = await ensureStudentStore();
-      const idx = students.findIndex((s) => s.id === studentId);
-      if (idx === -1) return null;
-
-      const nextRecord: StoredStudentRecord = {
-        ...students[idx],
+      const updatedUser = await updateStudentTargetCompanies(
+        studentId,
         targetCompanies,
-        targetCompany: targetCompanies.join(' / '),
-      };
-      const nextStudents = [...students];
-      nextStudents[idx] = nextRecord;
-      writeStudentsAtomically(nextStudents);
-      return sanitizeStudent(nextRecord);
-    });
+        hashPassword
+      );
 
-    if (!updatedUser) {
-      return res.status(404).json({ success: false, error: 'Student account not found.' });
+      if (!updatedUser) {
+        return res.status(404).json({ success: false, error: 'Student account not found.' });
+      }
+      return res.json({ success: true, user: updatedUser });
+    } catch (err) {
+      console.error('Target companies update error:', err);
+      return res.status(500).json({ success: false, error: 'Unable to update target companies.' });
     }
-    return res.json({ success: true, user: updatedUser });
   });
 
   app.post('/api/student/progress/aptitude', async (req: Request, res: Response) => {
@@ -950,33 +747,21 @@ async function startServer() {
       return res.status(401).json({ success: false, error: 'Authentication required.' });
     }
 
-    const record = req.body?.record as TestAttemptRecord | undefined;
-    if (!record || typeof record.id !== 'string' || typeof record.scorePercent !== 'number') {
-      return res.status(400).json({ success: false, error: 'Valid test attempt record is required.' });
+    try {
+      const record = req.body?.record as TestAttemptRecord | undefined;
+      if (!record || typeof record.id !== 'string' || typeof record.scorePercent !== 'number') {
+        return res.status(400).json({ success: false, error: 'Valid test attempt record is required.' });
+      }
+
+      const progress = await recordAptitudeAttempt(studentId, record, hashPassword);
+      if (!progress) {
+        return res.status(404).json({ success: false, error: 'Student account not found.' });
+      }
+      return res.status(201).json({ success: true, progress });
+    } catch (err) {
+      console.error('Aptitude attempt save error:', err);
+      return res.status(500).json({ success: false, error: 'Unable to save aptitude attempt.' });
     }
-
-    const progress = await withStoreLock(async () => {
-      const students = await ensureStudentStore();
-      const idx = students.findIndex((s) => s.id === studentId);
-      if (idx === -1) return null;
-
-      const existing = students[idx];
-      const currentAttempts = Array.isArray(existing.aptitudeAttempts) ? existing.aptitudeAttempts : [];
-      const deduped = currentAttempts.filter((a) => a.id !== record.id);
-      const nextRecord: StoredStudentRecord = {
-        ...existing,
-        aptitudeAttempts: [record, ...deduped],
-      };
-      const nextStudents = [...students];
-      nextStudents[idx] = nextRecord;
-      writeStudentsAtomically(nextStudents);
-      return extractProgress(nextRecord);
-    });
-
-    if (!progress) {
-      return res.status(404).json({ success: false, error: 'Student account not found.' });
-    }
-    return res.status(201).json({ success: true, progress });
   });
 
   app.post('/api/student/progress/coding', async (req: Request, res: Response) => {
@@ -985,36 +770,21 @@ async function startServer() {
       return res.status(401).json({ success: false, error: 'Authentication required.' });
     }
 
-    const problemId = typeof req.body?.problemId === 'string' ? req.body.problemId.trim() : '';
-    if (!problemId) {
-      return res.status(400).json({ success: false, error: 'Problem ID is required.' });
+    try {
+      const problemId = typeof req.body?.problemId === 'string' ? req.body.problemId.trim() : '';
+      if (!problemId) {
+        return res.status(400).json({ success: false, error: 'Problem ID is required.' });
+      }
+
+      const progress = await markCodingQuestionSolved(studentId, problemId, hashPassword);
+      if (!progress) {
+        return res.status(404).json({ success: false, error: 'Student account not found.' });
+      }
+      return res.status(201).json({ success: true, progress });
+    } catch (err) {
+      console.error('Coding progress save error:', err);
+      return res.status(500).json({ success: false, error: 'Unable to save coding progress.' });
     }
-
-    const progress = await withStoreLock(async () => {
-      const students = await ensureStudentStore();
-      const idx = students.findIndex((s) => s.id === studentId);
-      if (idx === -1) return null;
-
-      const existing = students[idx];
-      const currentSolved = Array.isArray(existing.solvedProblemIds) ? existing.solvedProblemIds : [];
-      const nextSolved = currentSolved.includes(problemId)
-        ? currentSolved
-        : [problemId, ...currentSolved];
-
-      const nextRecord: StoredStudentRecord = {
-        ...existing,
-        solvedProblemIds: nextSolved,
-      };
-      const nextStudents = [...students];
-      nextStudents[idx] = nextRecord;
-      writeStudentsAtomically(nextStudents);
-      return extractProgress(nextRecord);
-    });
-
-    if (!progress) {
-      return res.status(404).json({ success: false, error: 'Student account not found.' });
-    }
-    return res.status(201).json({ success: true, progress });
   });
 
   app.post('/api/student/progress/interview', async (req: Request, res: Response) => {
@@ -1023,33 +793,21 @@ async function startServer() {
       return res.status(401).json({ success: false, error: 'Authentication required.' });
     }
 
-    const report = req.body?.report as CompletedInterviewReport | undefined;
-    if (!report || typeof report.id !== 'string' || typeof report.overallScore !== 'number') {
-      return res.status(400).json({ success: false, error: 'Valid interview report is required.' });
+    try {
+      const report = req.body?.report as CompletedInterviewReport | undefined;
+      if (!report || typeof report.id !== 'string' || typeof report.overallScore !== 'number') {
+        return res.status(400).json({ success: false, error: 'Valid interview report is required.' });
+      }
+
+      const progress = await recordInterviewReport(studentId, report, hashPassword);
+      if (!progress) {
+        return res.status(404).json({ success: false, error: 'Student account not found.' });
+      }
+      return res.status(201).json({ success: true, progress });
+    } catch (err) {
+      console.error('Interview report save error:', err);
+      return res.status(500).json({ success: false, error: 'Unable to save interview report.' });
     }
-
-    const progress = await withStoreLock(async () => {
-      const students = await ensureStudentStore();
-      const idx = students.findIndex((s) => s.id === studentId);
-      if (idx === -1) return null;
-
-      const existing = students[idx];
-      const currentReports = Array.isArray(existing.interviewReports) ? existing.interviewReports : [];
-      const deduped = currentReports.filter((r) => r.id !== report.id);
-      const nextRecord: StoredStudentRecord = {
-        ...existing,
-        interviewReports: [report, ...deduped],
-      };
-      const nextStudents = [...students];
-      nextStudents[idx] = nextRecord;
-      writeStudentsAtomically(nextStudents);
-      return extractProgress(nextRecord);
-    });
-
-    if (!progress) {
-      return res.status(404).json({ success: false, error: 'Student account not found.' });
-    }
-    return res.status(201).json({ success: true, progress });
   });
 
   app.post('/api/student/progress/prep-topic', async (req: Request, res: Response) => {
@@ -1058,38 +816,21 @@ async function startServer() {
       return res.status(401).json({ success: false, error: 'Authentication required.' });
     }
 
-    const moduleId = typeof req.body?.moduleId === 'string' ? req.body.moduleId.trim() : '';
-    if (!moduleId) {
-      return res.status(400).json({ success: false, error: 'Module ID is required.' });
+    try {
+      const moduleId = typeof req.body?.moduleId === 'string' ? req.body.moduleId.trim() : '';
+      if (!moduleId) {
+        return res.status(400).json({ success: false, error: 'Module ID is required.' });
+      }
+
+      const progress = await toggleInterviewPrepTopic(studentId, moduleId, hashPassword);
+      if (!progress) {
+        return res.status(404).json({ success: false, error: 'Student account not found.' });
+      }
+      return res.json({ success: true, progress });
+    } catch (err) {
+      console.error('Prep topic toggle error:', err);
+      return res.status(500).json({ success: false, error: 'Unable to update prep topic progress.' });
     }
-
-    const progress = await withStoreLock(async () => {
-      const students = await ensureStudentStore();
-      const idx = students.findIndex((s) => s.id === studentId);
-      if (idx === -1) return null;
-
-      const existing = students[idx];
-      const currentIds = Array.isArray(existing.interviewPrepCompletedIds)
-        ? existing.interviewPrepCompletedIds
-        : [];
-      const nextIds = currentIds.includes(moduleId)
-        ? currentIds.filter((id) => id !== moduleId)
-        : [moduleId, ...currentIds];
-
-      const nextRecord: StoredStudentRecord = {
-        ...existing,
-        interviewPrepCompletedIds: nextIds,
-      };
-      const nextStudents = [...students];
-      nextStudents[idx] = nextRecord;
-      writeStudentsAtomically(nextStudents);
-      return extractProgress(nextRecord);
-    });
-
-    if (!progress) {
-      return res.status(404).json({ success: false, error: 'Student account not found.' });
-    }
-    return res.json({ success: true, progress });
   });
 
   // General-Purpose Sandboxed C17 Code Runner (independent of any opened question)
@@ -1537,29 +1278,12 @@ async function startServer() {
     let updatedProgress: StudentProgressData | undefined;
 
     if (markedSolved) {
-      updatedProgress =
-        (await withStoreLock(async () => {
-          const students = await ensureStudentStore();
-          const idx = students.findIndex((s) => s.id === studentId);
-          if (idx === -1) return undefined;
-
-          const existing = students[idx];
-          const currentSolved = Array.isArray(existing.solvedProblemIds)
-            ? existing.solvedProblemIds
-            : [];
-          const nextSolved = currentSolved.includes(problemId)
-            ? currentSolved
-            : [problemId, ...currentSolved];
-
-          const nextRecord: StoredStudentRecord = {
-            ...existing,
-            solvedProblemIds: nextSolved,
-          };
-          const nextStudents = [...students];
-          nextStudents[idx] = nextRecord;
-          writeStudentsAtomically(nextStudents);
-          return extractProgress(nextRecord);
-        })) ?? undefined;
+      try {
+        updatedProgress =
+          (await markCodingQuestionSolved(studentId, problemId, hashPassword)) ?? undefined;
+      } catch (err) {
+        console.error('Failed to persist solved coding question:', err);
+      }
     }
 
     return res.json({
@@ -1605,7 +1329,9 @@ async function startServer() {
   });
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Campus Prep server listening on http://0.0.0.0:${PORT}`);
+    console.log(
+      `Campus Prep server listening on http://0.0.0.0:${PORT} (storage: ${getStorageMode()})`
+    );
   });
 }
 
