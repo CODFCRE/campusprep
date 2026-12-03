@@ -197,7 +197,7 @@ export const CTopicLessonPanel: React.FC<CTopicLessonPanelProps> = ({
                       }
                       className="text-xs font-semibold text-[#1D4ED8] dark:text-sky-400 hover:underline cursor-pointer whitespace-nowrap"
                     >
-                      Run in C17 Playground →
+                      Run in C++17 Playground →
                     </button>
                   )}
                 </div>

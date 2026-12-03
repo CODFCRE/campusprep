@@ -123,6 +123,36 @@ CREATE TABLE IF NOT EXISTS public.student_interview_prep_progress (
 CREATE INDEX IF NOT EXISTS idx_interview_prep_student
   ON public.student_interview_prep_progress (student_id, completed_at DESC);
 
+-- 6. Detailed Interview Topic Activity, Practice Answers & Quiz Progress Table
+CREATE TABLE IF NOT EXISTS public.student_interview_topic_progress (
+  student_id TEXT NOT NULL REFERENCES public.students(id) ON DELETE CASCADE,
+  topic_id TEXT NOT NULL,
+  opened BOOLEAN NOT NULL DEFAULT FALSE,
+  opened_at TIMESTAMPTZ,
+  reviewed BOOLEAN NOT NULL DEFAULT FALSE,
+  reviewed_at TIMESTAMPTZ,
+  saved_answers JSONB NOT NULL DEFAULT '{}'::jsonb,
+  practiced_question_ids TEXT[] NOT NULL DEFAULT '{}',
+  quiz_completed BOOLEAN NOT NULL DEFAULT FALSE,
+  best_quiz_score INTEGER,
+  last_quiz_score INTEGER,
+  quiz_total INTEGER NOT NULL DEFAULT 0 CHECK (quiz_total >= 0),
+  quiz_attempts INTEGER NOT NULL DEFAULT 0 CHECK (quiz_attempts >= 0),
+  last_quiz_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (student_id, topic_id)
+);
+
+DROP TRIGGER IF EXISTS trg_interview_topic_progress_updated_at ON public.student_interview_topic_progress;
+CREATE TRIGGER trg_interview_topic_progress_updated_at
+  BEFORE UPDATE ON public.student_interview_topic_progress
+  FOR EACH ROW
+  EXECUTE FUNCTION public.set_updated_at();
+
+CREATE INDEX IF NOT EXISTS idx_interview_topic_progress_student
+  ON public.student_interview_topic_progress (student_id, updated_at DESC);
+
 -- Row Level Security (RLS)
 -- Campus Prep authenticates students on the Express server and queries Supabase
 -- strictly from the backend using SUPABASE_SERVICE_ROLE_KEY.
@@ -132,3 +162,4 @@ ALTER TABLE public.student_aptitude_attempts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.student_solved_coding_questions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.student_interview_reports ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.student_interview_prep_progress ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.student_interview_topic_progress ENABLE ROW LEVEL SECURITY;

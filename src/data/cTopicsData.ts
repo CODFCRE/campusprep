@@ -32,8 +32,9 @@ if (condition) {
         title: 'Check Even or Odd Number',
         code: `#include <stdio.h>
 
-int main(void) {
+int main() {
     int n;
+    printf("Enter a number: ");
     scanf("%d", &n);
     if (n % 2 == 0) {
         printf("Even\\n");
@@ -51,8 +52,9 @@ int main(void) {
         title: 'Pass Check (Simple if)',
         code: `#include <stdio.h>
 
-int main(void) {
+int main() {
     int marks;
+    printf("Enter marks: ");
     scanf("%d", &marks);
     if (marks >= 40) {
         printf("Pass\\n");
@@ -116,9 +118,14 @@ if (cond1) {
         title: 'Largest of Three Numbers Using Nested If',
         code: `#include <stdio.h>
 
-int main(void) {
+int main() {
     int a, b, c;
-    scanf("%d %d %d", &a, &b, &c);
+    printf("Enter first number: ");
+    scanf("%d", &a);
+    printf("Enter second number: ");
+    scanf("%d", &b);
+    printf("Enter third number: ");
+    scanf("%d", &c);
     if (a >= b) {
         if (a >= c) {
             printf("Largest = %d\\n", a);
@@ -182,18 +189,35 @@ int main(void) {
         title: 'Day of the Week Using switch-case',
         code: `#include <stdio.h>
 
-int main(void) {
+int main() {
     int day;
+    printf("Enter day number: ");
     scanf("%d", &day);
     switch (day) {
-        case 1: printf("Monday\\n"); break;
-        case 2: printf("Tuesday\\n"); break;
-        case 3: printf("Wednesday\\n"); break;
-        case 4: printf("Thursday\\n"); break;
-        case 5: printf("Friday\\n"); break;
-        case 6: printf("Saturday\\n"); break;
-        case 7: printf("Sunday\\n"); break;
-        default: printf("Invalid day\\n"); break;
+        case 1:
+            printf("Monday\\n");
+            break;
+        case 2:
+            printf("Tuesday\\n");
+            break;
+        case 3:
+            printf("Wednesday\\n");
+            break;
+        case 4:
+            printf("Thursday\\n");
+            break;
+        case 5:
+            printf("Friday\\n");
+            break;
+        case 6:
+            printf("Saturday\\n");
+            break;
+        case 7:
+            printf("Sunday\\n");
+            break;
+        default:
+            printf("Invalid day\\n");
+            break;
     }
     return 0;
 }`,
@@ -237,11 +261,12 @@ int main(void) {
         title: 'Sum of First N Natural Numbers',
         code: `#include <stdio.h>
 
-int main(void) {
-    int n;
+int main() {
+    int n, i;
     long long sum = 0;
+    printf("Enter a number: ");
     scanf("%d", &n);
-    for (int i = 1; i <= n; i++) {
+    for (i = 1; i <= n; i++) {
         sum += i;
     }
     printf("Sum = %lld\\n", sum);
@@ -290,10 +315,13 @@ while (condition) {
         title: 'Sum of Digits Using while Loop',
         code: `#include <stdio.h>
 
-int main(void) {
+int main() {
     int n, sum = 0;
+    printf("Enter a number: ");
     scanf("%d", &n);
-    if (n < 0) n = -n;
+    if (n < 0) {
+        n = -n;
+    }
     while (n > 0) {
         sum += n % 10;
         n /= 10;
@@ -341,12 +369,14 @@ int main(void) {
         title: 'Sum Numbers Until User Stops (do-while)',
         code: `#include <stdio.h>
 
-int main(void) {
+int main() {
     int num, sum = 0;
     char choice;
     do {
+        printf("Enter a number: ");
         scanf("%d", &num);
         sum += num;
+        printf("Do you want to continue (y/n): ");
         scanf(" %c", &choice);
     } while (choice == 'y' || choice == 'Y');
     printf("Total Sum = %d\\n", sum);
@@ -395,9 +425,10 @@ int main(void) {
         title: 'Increasing Star Pattern',
         code: `#include <stdio.h>
 
-int main(void) {
-    for (int i = 1; i <= 5; i++) {
-        for (int j = 1; j <= i; j++) {
+int main() {
+    int i, j;
+    for (i = 1; i <= 5; i++) {
+        for (j = 1; j <= i; j++) {
             printf("*");
         }
         printf("\\n");
@@ -449,15 +480,21 @@ return_type function_name(parameter_list) {
         code: `#include <stdio.h>
 
 int isPrime(int n) {
-    if (n < 2) return 0;
-    for (int i = 2; i * i <= n; i++) {
-        if (n % i == 0) return 0;
+    int i;
+    if (n < 2) {
+        return 0;
+    }
+    for (i = 2; i * i <= n; i++) {
+        if (n % i == 0) {
+            return 0;
+        }
     }
     return 1;
 }
 
-int main(void) {
+int main() {
     int n;
+    printf("Enter a number: ");
     scanf("%d", &n);
     if (isPrime(n)) {
         printf("Prime\\n");
@@ -516,8 +553,9 @@ unsigned long long factorial(int n) {
     return (unsigned long long)n * factorial(n - 1);
 }
 
-int main(void) {
+int main() {
     int n;
+    printf("Enter a number: ");
     scanf("%d", &n);
     if (n < 0) {
         printf("Factorial not defined for negative numbers\\n");

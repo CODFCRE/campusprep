@@ -252,11 +252,14 @@ export function normalizeRawOutput(text: string): string {
  * so student C programs that include friendly prompts still pass automated tests.
  */
 export function stripInteractivePrompts(text: string): string {
-  return normalizeRawOutput(
-    text
-      .replace(/\r\n/g, '\n')
-      .replace(/(?:^|\n)\s*(?:enter|input|please\s+enter|give)[^:\n]{0,80}:\s*/gi, '\n')
-  );
+  let cleaned = text.replace(/\r\n/g, '\n');
+  const promptRegex = /(?:^|\n)\s*(?:please\s+)?(?:enter|input|give|choose|select)\b[^:\n]{0,80}:\s*/gi;
+  let prev: string;
+  do {
+    prev = cleaned;
+    cleaned = cleaned.replace(promptRegex, (match) => (match.startsWith('\n') ? '\n' : ''));
+  } while (cleaned !== prev);
+  return normalizeRawOutput(cleaned);
 }
 
 function extractNumbers(text: string): number[] {
@@ -293,7 +296,7 @@ export function evaluateJudgeCaseOutput(
   const matchType = judgeCase.matchType;
 
   if (matchType === 'text_keywords') {
-    const searchable = normalizeTextForKeywords(cleanedActual || normalizedActual);
+    const searchable = normalizeTextForKeywords(cleanedActual);
     const req = judgeCase.requiredKeywords ?? [];
     const forb = judgeCase.forbiddenKeywords ?? [];
 
@@ -310,10 +313,10 @@ export function evaluateJudgeCaseOutput(
 
   if (matchType === 'number_exact') {
     const expectedNums = judgeCase.expectedNumbers ?? extractNumbers(normalizedExpected);
-    const actualNums = extractNumbers(cleanedActual || normalizedActual);
+    const actualNums = extractNumbers(cleanedActual);
     if (expectedNums.length === 0) {
       return {
-        passed: normalizedActual === normalizedExpected,
+        passed: cleanedActual === normalizedExpected || normalizedActual === normalizedExpected,
         normalizedActual,
         normalizedExpected,
       };
@@ -338,7 +341,7 @@ export function evaluateJudgeCaseOutput(
   if (matchType === 'float_approx') {
     const tol = judgeCase.floatTolerance ?? 0.05;
     const expectedNums = judgeCase.expectedNumbers ?? extractNumbers(normalizedExpected);
-    const actualNums = extractNumbers(cleanedActual || normalizedActual);
+    const actualNums = extractNumbers(cleanedActual);
     if (expectedNums.length === 0 || actualNums.length === 0) {
       return { passed: false, normalizedActual, normalizedExpected };
     }
@@ -363,10 +366,10 @@ export function evaluateJudgeCaseOutput(
   if (matchType === 'number_sequence') {
     const tol = judgeCase.floatTolerance ?? 0.05;
     const expectedNums = judgeCase.expectedNumbers ?? extractNumbers(normalizedExpected);
-    const actualNums = extractNumbers(cleanedActual || normalizedActual);
+    const actualNums = extractNumbers(cleanedActual);
     if (expectedNums.length === 0) {
       return {
-        passed: normalizedActual === normalizedExpected,
+        passed: cleanedActual === normalizedExpected || normalizedActual === normalizedExpected,
         normalizedActual,
         normalizedExpected,
       };
@@ -381,7 +384,7 @@ export function evaluateJudgeCaseOutput(
   }
 
   if (matchType === 'pattern_lines') {
-    const actualLines = (cleanedActual || normalizedActual)
+    const actualLines = cleanedActual
       .replace(/\r\n/g, '\n')
       .split('\n')
       .map((l) => l.trimEnd())

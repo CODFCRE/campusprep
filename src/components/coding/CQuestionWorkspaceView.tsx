@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CQuestionRecord,
   CodeExecutionResult,
@@ -7,35 +7,40 @@ import {
 } from '../../types';
 import {
   ACTIVE_PROGRAMMING_LANGUAGE,
-  DEFAULT_C_STARTER_CODE,
+  DEFAULT_CPP_STARTER_CODE,
   getActiveLanguageConfig,
 } from '../../data/languageConfig';
 import {
-  ArrowLeft,
+  doesProgramRequireInput,
+  parseCompilationError,
+} from '../../utils/cppDiagnostics';
+import {
+  AlertTriangle,
   ArrowDown,
+  ArrowLeft,
   BookOpen,
   CheckCheck,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Code2,
   Copy,
   Eye,
   EyeOff,
   FileWarning,
-  FlaskConical,
   GitBranch,
-  AlertTriangle,
   Loader2,
   Play,
   RotateCcw,
   Send,
   Terminal,
   Trash2,
-  XCircle,
 } from 'lucide-react';
 
-type WorkspaceMode = 'learn' | 'practice' | 'test';
+type QuestionInfoTab = 'problem' | 'algorithm' | 'solution';
+type OutputActionType = 'run' | 'submit' | null;
 
 interface CQuestionWorkspaceViewProps {
   question: CQuestionRecord;
@@ -113,27 +118,58 @@ export const CQuestionWorkspaceView: React.FC<CQuestionWorkspaceViewProps> = ({
 }) => {
   const languageConfig = getActiveLanguageConfig(ACTIVE_PROGRAMMING_LANGUAGE);
 
-  // Explicit 3-mode state: Learn vs Practice vs Test
-  const [mode, setMode] = useState<WorkspaceMode>('learn');
-
-  // Learn Mode state
+  // Question reference tabs (Problem / Algorithm & Flowchart / Reference Solution)
+  const [infoTab, setInfoTab] = useState<QuestionInfoTab>('problem');
   const [showReferenceSolution, setShowReferenceSolution] = useState(true);
   const [copiedReference, setCopiedReference] = useState(false);
 
-  // Independent General-Purpose C17 Practice Editor (never overwritten when changing questions)
-  const [practiceCode, setPracticeCode] = useState<string>(DEFAULT_C_STARTER_CODE);
-  const [practiceStdin, setPracticeStdin] = useState<string>('');
-  const [copiedPractice, setCopiedPractice] = useState(false);
+  // General-purpose C++17 editor state (independent of opened question)
+  const [code, setCode] = useState<string>(DEFAULT_CPP_STARTER_CODE);
+  const [customInput, setCustomInput] = useState<string>('');
+  const [copiedCode, setCopiedCode] = useState(false);
+
+  // Execution & Submission state
   const [isRunning, setIsRunning] = useState(false);
-  const [runResult, setRunResult] = useState<CodeExecutionResult | null>(null);
-
-  // Test Mode Editor & Submission Evaluation (strictly hides Learn solutions/hints)
-  const [testCode, setTestCode] = useState<string>(DEFAULT_C_STARTER_CODE);
-  const [copiedTest, setCopiedTest] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [lastAction, setLastAction] = useState<OutputActionType>(null);
+  const [runResult, setRunResult] = useState<CodeExecutionResult | null>(null);
   const [submitResult, setSubmitResult] = useState<CodeSubmissionResult | null>(null);
+  const [missingInputMessage, setMissingInputMessage] = useState<string | null>(null);
+  const [showTechnicalDetails, setShowTechnicalDetails] = useState(false);
+  const [codeEditedSinceCompile, setCodeEditedSinceCompile] = useState(false);
 
-  const testEditorRef = useRef<HTMLTextAreaElement>(null);
+  const editorRef = useRef<HTMLTextAreaElement>(null);
+  const gutterRef = useRef<HTMLDivElement>(null);
+  const customInputRef = useRef<HTMLTextAreaElement>(null);
+  const outputRef = useRef<HTMLDivElement>(null);
+
+  // When changing questions, clear any previous submission verdict so results match the active question only,
+  // while keeping the student's general-purpose C++17 editor code intact.
+  useEffect(() => {
+    setSubmitResult(null);
+    setMissingInputMessage(null);
+    setShowTechnicalDetails(false);
+    setLastAction((prev) => (prev === 'submit' ? null : prev));
+  }, [question.id]);
+
+  const lineNumbers = useMemo(() => {
+    const count = Math.max(14, code.split('\n').length);
+    return Array.from({ length: count }, (_, idx) => idx + 1);
+  }, [code]);
+
+  const compileDiagnostic = useMemo(() => {
+    if (lastAction === 'run' && runResult?.status === 'Compilation Error') {
+      return parseCompilationError(runResult.compileOutput);
+    }
+    if (lastAction === 'submit' && submitResult?.compileOutput) {
+      return parseCompilationError(submitResult.compileOutput);
+    }
+    return null;
+  }, [lastAction, runResult, submitResult]);
+
+  const errorLineNumber = !codeEditedSinceCompile
+    ? compileDiagnostic?.lineNumber ?? null
+    : null;
 
   const handleCopyText = (
     value: string,
@@ -144,34 +180,81 @@ export const CQuestionWorkspaceView: React.FC<CQuestionWorkspaceViewProps> = ({
     setTimeout(() => setter(false), 1800);
   };
 
-  const handleTabIndent = (
-    e: React.KeyboardEvent<HTMLTextAreaElement>,
-    value: string,
-    setter: React.Dispatch<React.SetStateAction<string>>
-  ) => {
+  const handleEditorScroll = () => {
+    if (editorRef.current && gutterRef.current) {
+      gutterRef.current.scrollTop = editorRef.current.scrollTop;
+    }
+  };
+
+  const handleEditorKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Tab') {
       e.preventDefault();
       const target = e.currentTarget;
       const start = target.selectionStart;
       const end = target.selectionEnd;
-      const next = value.substring(0, start) + '    ' + value.substring(end);
-      setter(next);
+      const next = code.substring(0, start) + '    ' + code.substring(end);
+      setCode(next);
+      setCodeEditedSinceCompile(true);
+      setMissingInputMessage(null);
       requestAnimationFrame(() => {
         target.selectionStart = start + 4;
         target.selectionEnd = start + 4;
       });
+    } else if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+      e.preventDefault();
+      handleRunCode();
     }
   };
 
-  const handleCopySampleToPractice = () => {
-    setPracticeStdin(question.sampleInput === '(none)' ? '' : question.sampleInput);
-    setMode('practice');
+  const handleResetEditor = () => {
+    setCode(DEFAULT_CPP_STARTER_CODE);
+    setRunResult(null);
+    setSubmitResult(null);
+    setLastAction(null);
+    setMissingInputMessage(null);
+    setShowTechnicalDetails(false);
+    setCodeEditedSinceCompile(true);
+    editorRef.current?.focus();
   };
 
-  // Run arbitrary C17 program in Practice Mode
-  const handleRunPracticeCode = async () => {
+  const handleClearEditor = () => {
+    setCode('');
+    setRunResult(null);
+    setSubmitResult(null);
+    setLastAction(null);
+    setMissingInputMessage(null);
+    setShowTechnicalDetails(false);
+    setCodeEditedSinceCompile(true);
+    editorRef.current?.focus();
+  };
+
+  const handleLoadSampleInput = () => {
+    setCustomInput(question.sampleInput === '(none)' ? '' : question.sampleInput);
+    setMissingInputMessage(null);
+  };
+
+  // Action 1: Run any valid C++17 program independently (does NOT check against question or mark solved)
+  const handleRunCode = async () => {
     if (isRunning || isSubmitting) return;
+
+    if (doesProgramRequireInput(code) && customInput.trim().length === 0) {
+      setMissingInputMessage(
+        'Your program expects keyboard input (such as scanf or cin). Please enter the required input in Custom Input above, then click Run Code.'
+      );
+      setRunResult(null);
+      setSubmitResult(null);
+      setLastAction(null);
+      setShowTechnicalDetails(false);
+      customInputRef.current?.focus();
+      return;
+    }
+
+    setMissingInputMessage(null);
+    setShowTechnicalDetails(false);
+    setCodeEditedSinceCompile(false);
     setIsRunning(true);
+    setLastAction('run');
+    setSubmitResult(null);
 
     try {
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -184,8 +267,8 @@ export const CQuestionWorkspaceView: React.FC<CQuestionWorkspaceViewProps> = ({
         headers,
         body: JSON.stringify({
           language: ACTIVE_PROGRAMMING_LANGUAGE,
-          sourceCode: practiceCode,
-          stdin: practiceStdin,
+          sourceCode: code,
+          stdin: customInput,
         }),
       });
 
@@ -202,7 +285,7 @@ export const CQuestionWorkspaceView: React.FC<CQuestionWorkspaceViewProps> = ({
           compileOutput: '',
           timeSeconds: null,
           memoryKb: null,
-          error: 'Could not reach the C17 execution backend. Verify server status.',
+          error: 'Code execution is currently unavailable. Please try again later.',
         });
         return;
       }
@@ -211,7 +294,7 @@ export const CQuestionWorkspaceView: React.FC<CQuestionWorkspaceViewProps> = ({
     } catch {
       setRunResult({
         success: false,
-        configured: true,
+        configured: false,
         language: ACTIVE_PROGRAMMING_LANGUAGE,
         status: 'Service Unavailable',
         statusDescription: 'Network Error',
@@ -220,17 +303,22 @@ export const CQuestionWorkspaceView: React.FC<CQuestionWorkspaceViewProps> = ({
         compileOutput: '',
         timeSeconds: null,
         memoryKb: null,
-        error: 'Network error communicating with the C17 execution endpoint.',
+        error: 'Code execution is currently unavailable. Please check your connection and try again.',
       });
     } finally {
       setIsRunning(false);
     }
   };
 
-  // Evaluate solution in Test Mode
-  const handleSubmitTestCode = async () => {
+  // Action 2: Submit Solution against the currently selected question's test cases
+  const handleSubmitSolution = async () => {
     if (isRunning || isSubmitting) return;
+    setMissingInputMessage(null);
+    setShowTechnicalDetails(false);
+    setCodeEditedSinceCompile(false);
     setIsSubmitting(true);
+    setLastAction('submit');
+    setRunResult(null);
 
     try {
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -244,7 +332,7 @@ export const CQuestionWorkspaceView: React.FC<CQuestionWorkspaceViewProps> = ({
         body: JSON.stringify({
           problemId: question.id,
           language: ACTIVE_PROGRAMMING_LANGUAGE,
-          sourceCode: testCode,
+          sourceCode: code,
         }),
       });
 
@@ -261,10 +349,10 @@ export const CQuestionWorkspaceView: React.FC<CQuestionWorkspaceViewProps> = ({
           scorePercent: 0,
           scoreLabel: '0 / 0',
           markedSolved: false,
-          feedbackSummary: 'Could not reach the C17 evaluation backend.',
-          suggestions: ['Verify the server is running and try submitting again.'],
+          feedbackSummary: 'Code evaluation is currently unavailable. Please try again later.',
+          suggestions: [],
           caseResults: [],
-          error: 'Could not reach the C17 judge backend.',
+          error: 'Code evaluation is currently unavailable. Please try again later.',
         });
         return;
       }
@@ -276,7 +364,7 @@ export const CQuestionWorkspaceView: React.FC<CQuestionWorkspaceViewProps> = ({
     } catch {
       setSubmitResult({
         success: false,
-        configured: true,
+        configured: false,
         language: ACTIVE_PROGRAMMING_LANGUAGE,
         compilationStatus: 'Not Compiled',
         verdict: 'Service Unavailable',
@@ -285,25 +373,14 @@ export const CQuestionWorkspaceView: React.FC<CQuestionWorkspaceViewProps> = ({
         scorePercent: 0,
         scoreLabel: '0 / 0',
         markedSolved: false,
-        feedbackSummary: 'Network error communicating with the evaluation server.',
-        suggestions: ['Check your connection and click Retry.'],
+        feedbackSummary: 'Code evaluation is currently unavailable. Please check your connection and try again.',
+        suggestions: [],
         caseResults: [],
-        error: 'Network error communicating with the C17 evaluation server.',
+        error: 'Code evaluation is currently unavailable. Please check your connection and try again.',
       });
     } finally {
       setIsSubmitting(false);
     }
-  };
-
-  const handleRetryTest = () => {
-    setSubmitResult(null);
-    testEditorRef.current?.focus();
-  };
-
-  const handleSelectQuestionChange = (dir: 'prev' | 'next') => {
-    setSubmitResult(null);
-    if (dir === 'prev' && onPrev) onPrev();
-    if (dir === 'next' && onNext) onNext();
   };
 
   const difficultyColor =
@@ -313,9 +390,14 @@ export const CQuestionWorkspaceView: React.FC<CQuestionWorkspaceViewProps> = ({
       ? 'text-amber-700 dark:text-amber-400'
       : 'text-rose-700 dark:text-rose-400';
 
+  const shortSubmitHint =
+    submitResult && !submitResult.markedSolved
+      ? submitResult.suggestions?.[0] || submitResult.feedbackSummary
+      : '';
+
   return (
     <div className="space-y-5">
-      {/* Top Action & Mode Bar */}
+      {/* Top Question Header Bar */}
       <div className="bg-white dark:bg-slate-900 border border-blue-100 dark:border-slate-800 rounded-2xl px-4 sm:px-5 py-3.5 shadow-xs flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 flex-wrap">
           <button
@@ -362,427 +444,381 @@ export const CQuestionWorkspaceView: React.FC<CQuestionWorkspaceViewProps> = ({
           </div>
         </div>
 
-        {/* Mode Switch + Prev/Next */}
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            disabled={!hasPrev || !onPrev}
+            onClick={onPrev}
+            className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors disabled:opacity-40 cursor-pointer"
+            title="Previous Question"
+            aria-label="Previous Question"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            disabled={!hasNext || !onNext}
+            onClick={onNext}
+            className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors disabled:opacity-40 cursor-pointer"
+            title="Next Question"
+            aria-label="Next Question"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* Main Responsive Split Workspace */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* LEFT COLUMN: Question Details, Algorithm, Flowchart & Reference Solution */}
+        <div className="lg:col-span-5 bg-white dark:bg-slate-900 border border-blue-100 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden">
           <div
             role="tablist"
-            aria-label="Workspace modes"
-            className="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 text-xs"
+            aria-label="Question learning sections"
+            className="flex items-center border-b border-blue-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 p-1.5 gap-1 text-xs"
           >
             <button
               type="button"
               role="tab"
-              aria-selected={mode === 'learn'}
-              onClick={() => setMode('learn')}
-              className={`px-3.5 py-1.5 rounded-lg flex items-center gap-1.5 font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                mode === 'learn'
-                  ? 'bg-white dark:bg-slate-900 text-[#0F294A] dark:text-white shadow-2xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              aria-selected={infoTab === 'problem'}
+              onClick={() => setInfoTab('problem')}
+              className={`flex-1 px-3 py-2 rounded-xl font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                infoTab === 'problem'
+                  ? 'bg-[#0F294A] text-white shadow-2xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-[#0F294A] dark:hover:text-white'
+              }`}
+            >
+              Problem
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={infoTab === 'algorithm'}
+              onClick={() => setInfoTab('algorithm')}
+              className={`flex-1 px-3 py-2 rounded-xl font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                infoTab === 'algorithm'
+                  ? 'bg-[#0F294A] text-white shadow-2xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-[#0F294A] dark:hover:text-white'
+              }`}
+            >
+              Algorithm &amp; Flowchart
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={infoTab === 'solution'}
+              onClick={() => setInfoTab('solution')}
+              className={`flex-1 px-3 py-2 rounded-xl font-bold transition-colors cursor-pointer whitespace-nowrap inline-flex items-center justify-center gap-1.5 ${
+                infoTab === 'solution'
+                  ? 'bg-[#0F294A] text-white shadow-2xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-[#0F294A] dark:hover:text-white'
               }`}
             >
               <BookOpen className="w-3.5 h-3.5" />
-              <span>Understand</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'practice'}
-              onClick={() => setMode('practice')}
-              className={`px-3.5 py-1.5 rounded-lg flex items-center gap-1.5 font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                mode === 'practice'
-                  ? 'bg-white dark:bg-slate-900 text-[#0F294A] dark:text-white shadow-2xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              <Code2 className="w-3.5 h-3.5" />
-              <span>Practice</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'test'}
-              onClick={() => setMode('test')}
-              className={`px-3.5 py-1.5 rounded-lg flex items-center gap-1.5 font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                mode === 'test'
-                  ? 'bg-[#0F294A] text-white shadow-2xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              <FlaskConical className="w-3.5 h-3.5" />
-              <span>Test</span>
+              <span>Solution</span>
             </button>
           </div>
 
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              disabled={!hasPrev || !onPrev}
-              onClick={() => handleSelectQuestionChange('prev')}
-              className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors disabled:opacity-40 cursor-pointer"
-              title="Previous Question"
-              aria-label="Previous Question"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              disabled={!hasNext || !onNext}
-              onClick={() => handleSelectQuestionChange('next')}
-              className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors disabled:opacity-40 cursor-pointer"
-              title="Next Question"
-              aria-label="Next Question"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* MODE 1: UNDERSTAND / LEARN */}
-      {mode === 'learn' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left Column: Problem Statement, Algorithm, Sample I/O, Dry Run */}
-          <div className="lg:col-span-6 space-y-5">
-            <div className="bg-white dark:bg-slate-900 border border-blue-100 dark:border-slate-800 rounded-2xl p-6 shadow-xs space-y-5">
-              {/* Original Classroom Statement */}
-              <div className="space-y-2 pb-4 border-b border-slate-100 dark:border-slate-800">
-                <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
-                  <span>{question.sourceRef}</span>
-                  <span>{languageConfig.compilerLabel}</span>
-                </div>
-                <h2 className="text-sm font-bold text-[#0F294A] dark:text-white">
-                  Problem Statement
-                </h2>
-                <p className="text-sm text-slate-800 dark:text-slate-100 leading-relaxed font-medium">
-                  {question.originalStatement}
-                </p>
-                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                  {question.problemExplanation}
-                </p>
-                <div className="pt-2 space-y-1 text-xs text-slate-600 dark:text-slate-400">
-                  <div>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200">
-                      Input Format:
-                    </span>{' '}
-                    {question.inputFormat}
+          <div className="p-5 space-y-5">
+            {infoTab === 'problem' && (
+              <>
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+                    <span>{question.sourceRef}</span>
+                    <span>{languageConfig.compilerLabel}</span>
                   </div>
-                  <div>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200">
-                      Output Format:
-                    </span>{' '}
-                    {question.outputFormat}
-                  </div>
-                </div>
-              </div>
-
-              {/* Clarification banner when applicable */}
-              {question.status === 'needs_clarification' && question.clarificationNote && (
-                <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-xs space-y-1.5">
-                  <div className="font-bold text-amber-900 dark:text-amber-300 flex items-center gap-1.5">
-                    <FileWarning className="w-4 h-4 shrink-0" />
-                    <span>Needs Clarification</span>
-                  </div>
-                  <p className="text-amber-800 dark:text-amber-200 leading-relaxed">
-                    {question.clarificationNote}
+                  <h2 className="text-sm font-bold text-[#0F294A] dark:text-white">
+                    Problem Description
+                  </h2>
+                  <p className="text-sm text-slate-800 dark:text-slate-100 leading-relaxed font-medium">
+                    {question.originalStatement}
                   </p>
-                </div>
-              )}
-
-              {/* Numbered Algorithm */}
-              <div className="space-y-2.5">
-                <h3 className="text-sm font-bold text-[#0F294A] dark:text-white">
-                  Step-by-Step Algorithm
-                </h3>
-                <ol className="space-y-2 text-xs sm:text-sm text-slate-700 dark:text-slate-300">
-                  {question.algorithm.map((step, idx) => (
-                    <li key={idx} className="flex items-start gap-2.5 leading-relaxed">
-                      <span className="w-5 h-5 rounded-md bg-blue-50 dark:bg-blue-950/60 text-[#0F294A] dark:text-sky-300 font-mono font-bold text-[11px] flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
-                        {idx + 1}
-                      </span>
-                      <span>{step}</span>
-                    </li>
-                  ))}
-                </ol>
-              </div>
-
-              {/* Sample Input & Sample Output */}
-              <div className="space-y-3 pt-4 border-t border-slate-100 dark:border-slate-800">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-bold text-[#0F294A] dark:text-white">
-                    Sample Input &amp; Output
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={handleCopySampleToPractice}
-                    className="text-xs font-semibold text-[#1D4ED8] dark:text-sky-400 hover:underline cursor-pointer whitespace-nowrap"
-                  >
-                    Try Input in Practice →
-                  </button>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-mono">
-                  <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1">
-                    <div className="font-sans text-[11px] font-semibold text-slate-500">
-                      Sample Input
+                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                    {question.problemExplanation}
+                  </p>
+                  <div className="pt-2 space-y-1 text-xs text-slate-600 dark:text-slate-400">
+                    <div>
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">
+                        Input Format:
+                      </span>{' '}
+                      {question.inputFormat}
                     </div>
-                    <pre className="text-slate-900 dark:text-slate-100 whitespace-pre-wrap break-words">
-                      {question.sampleInput || '(none)'}
-                    </pre>
-                  </div>
-                  <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1">
-                    <div className="font-sans text-[11px] font-semibold text-slate-500">
-                      Sample Output
+                    <div>
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">
+                        Output Format:
+                      </span>{' '}
+                      {question.outputFormat}
                     </div>
-                    <pre className="text-emerald-700 dark:text-emerald-400 font-bold whitespace-pre-wrap break-words">
-                      {question.sampleOutput}
-                    </pre>
                   </div>
                 </div>
-              </div>
 
-              {/* Dry Run */}
-              {question.dryRun.length > 0 && (
-                <div className="space-y-2 pt-4 border-t border-slate-100 dark:border-slate-800">
-                  <h3 className="text-sm font-bold text-[#0F294A] dark:text-white">
-                    Dry Run Walkthrough
-                  </h3>
-                  <ul className="space-y-1.5 text-xs sm:text-sm text-slate-700 dark:text-slate-300">
-                    {question.dryRun.map((line, idx) => (
-                      <li key={idx} className="flex items-start gap-2 leading-relaxed">
-                        <span className="font-mono text-xs text-[#1D4ED8] dark:text-sky-400 mt-0.5 tabular-nums">
-                          {idx + 1}.
-                        </span>
-                        <span>{line}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-          </div>
+                {question.status === 'needs_clarification' && question.clarificationNote && (
+                  <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-xs space-y-1.5">
+                    <div className="font-bold text-amber-900 dark:text-amber-300 flex items-center gap-1.5">
+                      <FileWarning className="w-4 h-4 shrink-0" />
+                      <span>Needs Clarification</span>
+                    </div>
+                    <p className="text-amber-800 dark:text-amber-200 leading-relaxed">
+                      {question.clarificationNote}
+                    </p>
+                  </div>
+                )}
 
-          {/* Right Column: Flowchart + C17 Reference Solution + Solution Explanation */}
-          <div className="lg:col-span-6 space-y-5">
-            {/* Flowchart */}
-            <div className="bg-white dark:bg-slate-900 border border-blue-100 dark:border-slate-800 rounded-2xl p-6 shadow-xs space-y-3">
-              <h3 className="text-sm font-bold text-[#0F294A] dark:text-white">
-                Algorithm Flowchart
-              </h3>
-              <FlowchartRenderer nodes={question.flowchart} />
-            </div>
-
-            {/* C17 Reference Solution + Explanation */}
-            <div className="bg-white dark:bg-slate-900 border border-blue-100 dark:border-slate-800 rounded-2xl p-6 shadow-xs space-y-4">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-bold text-[#0F294A] dark:text-white">
-                  Complete C17 Program
-                </h3>
-                <div className="flex items-center gap-3">
-                  {question.c17Solution && (
+                <div className="space-y-3 pt-4 border-t border-slate-100 dark:border-slate-800">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-bold text-[#0F294A] dark:text-white">
+                      Sample Input &amp; Output
+                    </h3>
                     <button
                       type="button"
-                      onClick={() => handleCopyText(question.c17Solution, setCopiedReference)}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-[#0F294A] dark:hover:text-white cursor-pointer"
+                      onClick={handleLoadSampleInput}
+                      className="text-xs font-semibold text-[#1D4ED8] dark:text-sky-400 hover:underline cursor-pointer whitespace-nowrap"
                     >
-                      {copiedReference ? (
+                      Use Sample Input →
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-mono">
+                    <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1">
+                      <div className="font-sans text-[11px] font-semibold text-slate-500">
+                        Sample Input
+                      </div>
+                      <pre className="text-slate-900 dark:text-slate-100 whitespace-pre-wrap break-words">
+                        {question.sampleInput || '(none)'}
+                      </pre>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1">
+                      <div className="font-sans text-[11px] font-semibold text-slate-500">
+                        Sample Output
+                      </div>
+                      <pre className="text-emerald-700 dark:text-emerald-400 font-bold whitespace-pre-wrap break-words">
+                        {question.sampleOutput}
+                      </pre>
+                    </div>
+                  </div>
+                </div>
+              </>
+            )}
+
+            {infoTab === 'algorithm' && (
+              <div className="space-y-5">
+                <div className="space-y-2.5">
+                  <h2 className="text-sm font-bold text-[#0F294A] dark:text-white">
+                    Step-by-Step Algorithm
+                  </h2>
+                  <ol className="space-y-2 text-xs sm:text-sm text-slate-700 dark:text-slate-300">
+                    {question.algorithm.map((step, idx) => (
+                      <li key={idx} className="flex items-start gap-2.5 leading-relaxed">
+                        <span className="w-5 h-5 rounded-md bg-blue-50 dark:bg-blue-950/60 text-[#0F294A] dark:text-sky-300 font-mono font-bold text-[11px] flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
+                          {idx + 1}
+                        </span>
+                        <span>{step}</span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+
+                <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
+                  <h3 className="text-sm font-bold text-[#0F294A] dark:text-white">
+                    Algorithm Flowchart
+                  </h3>
+                  <FlowchartRenderer nodes={question.flowchart} />
+                </div>
+
+                {question.dryRun.length > 0 && (
+                  <div className="space-y-2 pt-4 border-t border-slate-100 dark:border-slate-800">
+                    <h3 className="text-sm font-bold text-[#0F294A] dark:text-white">
+                      Dry Run Walkthrough
+                    </h3>
+                    <ul className="space-y-1.5 text-xs sm:text-sm text-slate-700 dark:text-slate-300">
+                      {question.dryRun.map((line, idx) => (
+                        <li key={idx} className="flex items-start gap-2 leading-relaxed">
+                          <span className="font-mono text-xs text-[#1D4ED8] dark:text-sky-400 mt-0.5 tabular-nums">
+                            {idx + 1}.
+                          </span>
+                          <span>{line}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {infoTab === 'solution' && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-sm font-bold text-[#0F294A] dark:text-white">
+                    Reference Solution
+                  </h2>
+                  <div className="flex items-center gap-3">
+                    {question.c17Solution && (
+                      <button
+                        type="button"
+                        onClick={() => handleCopyText(question.c17Solution, setCopiedReference)}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-[#0F294A] dark:hover:text-white cursor-pointer"
+                      >
+                        {copiedReference ? (
+                          <>
+                            <CheckCheck className="w-3.5 h-3.5 text-emerald-500" />
+                            <span>Copied</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-3.5 h-3.5" />
+                            <span>Copy</span>
+                          </>
+                        )}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setShowReferenceSolution((prev) => !prev)}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#1D4ED8] dark:text-sky-400 hover:underline cursor-pointer"
+                    >
+                      {showReferenceSolution ? (
                         <>
-                          <CheckCheck className="w-3.5 h-3.5 text-emerald-500" />
-                          <span>Copied</span>
+                          <EyeOff className="w-3.5 h-3.5" />
+                          <span>Hide Code</span>
                         </>
                       ) : (
                         <>
-                          <Copy className="w-3.5 h-3.5" />
-                          <span>Copy</span>
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>Show Code</span>
                         </>
                       )}
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setShowReferenceSolution((prev) => !prev)}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#1D4ED8] dark:text-sky-400 hover:underline cursor-pointer"
-                  >
-                    {showReferenceSolution ? (
-                      <>
-                        <EyeOff className="w-3.5 h-3.5" />
-                        <span>Hide Code</span>
-                      </>
-                    ) : (
-                      <>
-                        <Eye className="w-3.5 h-3.5" />
-                        <span>Show Code</span>
-                      </>
-                    )}
-                  </button>
+                  </div>
+                </div>
+
+                {showReferenceSolution &&
+                  (question.c17Solution ? (
+                    <pre className="p-4 rounded-xl bg-[#0B1120] text-emerald-300 text-xs font-mono overflow-x-auto leading-relaxed border border-slate-800">
+                      <code>{question.c17Solution}</code>
+                    </pre>
+                  ) : (
+                    <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400">
+                      Reference solution paused pending clarification of the truncated prompt.
+                    </div>
+                  ))}
+
+                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
+                  <h3 className="text-xs font-bold text-[#0F294A] dark:text-sky-300">
+                    Short Explanation
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+                    {question.solutionExplanation}
+                  </p>
                 </div>
               </div>
-
-              {showReferenceSolution && (
-                question.c17Solution ? (
-                  <pre className="p-4 rounded-xl bg-[#0B1120] text-emerald-300 text-xs font-mono overflow-x-auto leading-relaxed border border-slate-800">
-                    <code>{question.c17Solution}</code>
-                  </pre>
-                ) : (
-                  <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400">
-                    Reference solution paused pending clarification of the truncated classroom prompt.
-                  </div>
-                )
-              )}
-
-              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
-                <h4 className="text-xs font-bold text-[#0F294A] dark:text-sky-300">
-                  How This Solution Works
-                </h4>
-                <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
-                  {question.solutionExplanation}
-                </p>
-              </div>
-
-              <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
-                <button
-                  type="button"
-                  onClick={() => setMode('practice')}
-                  className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[#0F294A] dark:text-white text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  Open C17 Playground
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMode('test')}
-                  className="px-4 py-2 rounded-xl bg-[#0F294A] hover:bg-[#173B6B] text-white text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  Go to Test Mode →
-                </button>
-              </div>
-            </div>
+            )}
           </div>
         </div>
-      )}
 
-      {/* MODE 2: PRACTICE (INDEPENDENT GENERAL-PURPOSE C17 CODE RUNNER) */}
-      {mode === 'practice' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left: Question Prompt Reference + Playground Note */}
-          <div className="lg:col-span-4 bg-white dark:bg-slate-900 border border-blue-100 dark:border-slate-800 rounded-2xl p-5 shadow-xs space-y-4">
-            <div className="space-y-1 pb-3 border-b border-slate-100 dark:border-slate-800">
-              <div className="text-xs font-semibold text-[#1D4ED8] dark:text-sky-400">
-                Independent C17 Playground
+        {/* RIGHT COLUMN: General-Purpose C++17 Editor, Custom Input & Simplified "Your Output" */}
+        <div className="lg:col-span-7 space-y-4">
+          {/* VS Code-style C++17 Editor */}
+          <div className="bg-[#0F172A] rounded-2xl border border-slate-800 shadow-sm overflow-hidden flex flex-col">
+            <div className="px-4 py-3 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="flex items-center gap-2.5">
+                <Code2 className="w-4 h-4 text-sky-400" />
+                <span className="font-bold text-white">{languageConfig.fileName}</span>
+                <span className="text-slate-500">·</span>
+                <span className="font-mono text-sky-300 font-semibold">
+                  {languageConfig.compilerLabel}
+                </span>
               </div>
-              <h2 className="text-base font-bold text-[#0F294A] dark:text-white">
-                {question.title}
-              </h2>
-            </div>
 
-            <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
-              {question.originalStatement}
-            </p>
-
-            <div className="p-3.5 rounded-xl bg-blue-50/60 dark:bg-slate-800/50 border border-blue-100 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
-              Write and run any valid C17 program here — Hello World, addition, factorial, Fibonacci, patterns, or functions. Switching questions will never erase your Practice code.
-            </div>
-
-            <div className="space-y-2 text-xs font-mono">
-              <div className="flex items-center justify-between font-sans">
-                <span className="font-bold text-[#0F294A] dark:text-white">Sample Reference</span>
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() =>
-                    setPracticeStdin(question.sampleInput === '(none)' ? '' : question.sampleInput)
-                  }
-                  className="text-xs font-semibold text-[#1D4ED8] dark:text-sky-400 hover:underline cursor-pointer"
+                  onClick={() => handleCopyText(code, setCopiedCode)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition-colors cursor-pointer"
                 >
-                  Use Sample Input
+                  {copiedCode ? (
+                    <>
+                      <CheckCheck className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>Copy</span>
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleResetEditor}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition-colors cursor-pointer"
+                  title="Reset to starter C++17 template"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Reset</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleClearEditor}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-950/60 text-slate-200 hover:text-rose-300 text-xs font-medium transition-colors cursor-pointer"
+                  title="Clear all code in editor"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Clear</span>
                 </button>
               </div>
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-                <div className="font-sans text-[11px] text-slate-500">Input</div>
-                <pre className="mt-0.5 whitespace-pre-wrap text-slate-900 dark:text-slate-100">
-                  {question.sampleInput || '(none)'}
-                </pre>
-              </div>
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-                <div className="font-sans text-[11px] text-slate-500">Expected Output</div>
-                <pre className="mt-0.5 whitespace-pre-wrap text-emerald-700 dark:text-emerald-400 font-semibold">
-                  {question.sampleOutput}
-                </pre>
-              </div>
             </div>
-          </div>
 
-          {/* Right: C17 Editor & Run Console */}
-          <div className="lg:col-span-8 space-y-4">
-            <div className="bg-[#0F172A] rounded-2xl border border-slate-800 shadow-sm overflow-hidden flex flex-col">
-              <div className="px-4 py-3 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
-                <div className="flex items-center gap-2.5">
-                  <Code2 className="w-4 h-4 text-sky-400" />
-                  <span className="font-bold text-white">C17 Code Runner</span>
-                  <span className="text-slate-500">·</span>
-                  <span className="font-mono text-sky-300 font-semibold">
-                    {languageConfig.compilerLabel}
-                  </span>
-                  <span className="text-slate-500">·</span>
-                  <span className="font-mono text-slate-400">{languageConfig.fileName}</span>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleCopyText(practiceCode, setCopiedPractice)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition-colors cursor-pointer"
+            {/* Line-numbered Code Area */}
+            <div className="bg-[#0B1120] flex items-stretch overflow-hidden">
+              <div
+                ref={gutterRef}
+                aria-hidden="true"
+                className="py-4 pl-2 pr-2 bg-[#080D1A] border-r border-slate-800/80 text-right font-mono text-[13px] leading-relaxed text-slate-500 select-none overflow-hidden w-12 shrink-0 max-h-[540px]"
+              >
+                {lineNumbers.map((n) => (
+                  <div
+                    key={n}
+                    className={
+                      errorLineNumber === n
+                        ? 'bg-rose-500/25 text-rose-300 font-bold rounded-xs px-1 -mx-0.5'
+                        : 'px-0.5'
+                    }
                   >
-                    {copiedPractice ? (
-                      <>
-                        <CheckCheck className="w-3.5 h-3.5 text-emerald-400" />
-                        <span>Copied</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3.5 h-3.5" />
-                        <span>Copy</span>
-                      </>
-                    )}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setPracticeCode(DEFAULT_C_STARTER_CODE)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition-colors cursor-pointer"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Hello World</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setPracticeCode('')}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-950/60 text-slate-200 hover:text-rose-300 text-xs font-medium transition-colors cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>Clear Code</span>
-                  </button>
-                </div>
+                    {n}
+                  </div>
+                ))}
               </div>
+              <textarea
+                ref={editorRef}
+                aria-label="C++17 Code Editor"
+                value={code}
+                onChange={(e) => {
+                  setCode(e.target.value);
+                  setCodeEditedSinceCompile(true);
+                  if (missingInputMessage) {
+                    setMissingInputMessage(null);
+                  }
+                }}
+                onScroll={handleEditorScroll}
+                onKeyDown={handleEditorKeyDown}
+                spellCheck={false}
+                rows={14}
+                className="w-full p-4 bg-transparent border-0 focus:outline-none resize-y font-mono text-[13px] text-emerald-300 placeholder-slate-500 leading-relaxed min-h-[320px] max-h-[540px]"
+                placeholder="// Write any valid C++17 program here..."
+              />
+            </div>
 
-              <div className="p-4 bg-[#0B1120]">
-                <textarea
-                  aria-label="Practice C17 Code Editor"
-                  value={practiceCode}
-                  onChange={(e) => setPracticeCode(e.target.value)}
-                  onKeyDown={(e) => handleTabIndent(e, practiceCode, setPracticeCode)}
-                  spellCheck={false}
-                  rows={15}
-                  className="w-full bg-transparent border-0 focus:outline-none resize-y font-mono text-[13px] text-emerald-300 placeholder-slate-500 leading-relaxed min-h-[290px]"
-                  placeholder="// Write any valid C17 program here..."
-                />
-              </div>
-
-              <div className="px-4 py-3 bg-slate-900 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3">
-                <span className="text-[11px] font-mono text-slate-400">
-                  Compiler flags: {languageConfig.compilerOptions} · 2s CPU · 128MB RAM
-                </span>
+            {/* Action Buttons: Run Code (independent) & Submit Solution (question-specific) */}
+            <div className="px-4 py-3 bg-slate-900 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3">
+              <span className="text-[11px] font-mono text-slate-400">
+                Write and run any C++17 code · Ctrl/Cmd + Enter to run
+              </span>
+              <div className="flex items-center gap-2.5">
                 <button
                   type="button"
                   disabled={isRunning || isSubmitting}
-                  onClick={handleRunPracticeCode}
+                  onClick={handleRunCode}
                   className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white transition-colors cursor-pointer whitespace-nowrap"
                 >
                   {isRunning ? (
@@ -790,485 +826,268 @@ export const CQuestionWorkspaceView: React.FC<CQuestionWorkspaceViewProps> = ({
                   ) : (
                     <Play className="w-3.5 h-3.5 fill-white" />
                   )}
-                  <span>{isRunning ? 'Compiling & Running...' : 'Run Code'}</span>
+                  <span>{isRunning ? 'Running...' : 'Run Code'}</span>
                 </button>
-              </div>
-            </div>
 
-            {/* Custom Standard Input & Console Output */}
-            <div className="bg-white dark:bg-slate-900 border border-blue-100 dark:border-slate-800 rounded-2xl p-5 shadow-xs space-y-4">
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <label
-                    htmlFor="c17-practice-stdin"
-                    className="text-xs font-bold text-[#0F294A] dark:text-white"
-                  >
-                    Custom Input (stdin)
-                  </label>
-                  {practiceStdin && (
-                    <button
-                      type="button"
-                      onClick={() => setPracticeStdin('')}
-                      className="text-xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
-                    >
-                      Clear Input
-                    </button>
-                  )}
-                </div>
-                <textarea
-                  id="c17-practice-stdin"
-                  value={practiceStdin}
-                  onChange={(e) => setPracticeStdin(e.target.value)}
-                  rows={3}
-                  placeholder="Optional standard input read by scanf()..."
-                  className="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/30 resize-y"
-                />
-              </div>
-
-              {isRunning ? (
-                <div className="py-8 text-center text-xs text-slate-500 space-y-2">
-                  <Loader2 className="w-5 h-5 animate-spin mx-auto text-emerald-600" />
-                  <div>Compiling and running your C17 program...</div>
-                </div>
-              ) : !runResult ? (
-                <div className="py-7 text-center rounded-xl bg-slate-50 dark:bg-slate-950/50 border border-dashed border-slate-200 dark:border-slate-800 space-y-1.5">
-                  <Terminal className="w-5 h-5 text-slate-400 mx-auto" />
-                  <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Ready to execute your C17 code
-                  </div>
-                  <p className="text-[11px] text-slate-500 max-w-md mx-auto">
-                    Click Run Code to compile with GCC 14.1 (-std=c17 -lm) and inspect stdout, warnings, or errors.
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  <div
-                    className={`p-3.5 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-xs ${
-                      runResult.status === 'Accepted'
-                        ? 'bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200'
-                        : 'bg-rose-50/70 dark:bg-rose-950/20 border-rose-200 dark:border-rose-800 text-rose-900 dark:text-rose-200'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 font-bold">
-                      {runResult.status === 'Accepted' ? (
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                      ) : (
-                        <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
-                      )}
-                      <span>Status: {runResult.status}</span>
-                    </div>
-                    {(runResult.timeSeconds !== null || runResult.memoryKb !== null) && (
-                      <div className="font-mono text-[11px] tabular-nums">
-                        {runResult.timeSeconds !== null ? `${runResult.timeSeconds}s` : '--'} ·{' '}
-                        {runResult.memoryKb !== null ? `${runResult.memoryKb} KB` : '--'}
-                      </div>
-                    )}
-                  </div>
-
-                  {runResult.error && (
-                    <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200">
-                      {runResult.error}
-                    </div>
-                  )}
-
-                  {runResult.compileOutput && (
-                    <div className="space-y-1">
-                      <div className="text-xs font-bold text-rose-700 dark:text-rose-400">
-                        Compilation Error
-                      </div>
-                      <pre className="p-3.5 rounded-xl bg-slate-950 text-rose-300 font-mono text-xs overflow-x-auto whitespace-pre-wrap leading-relaxed border border-rose-900/60">
-                        {runResult.compileOutput}
-                      </pre>
-                    </div>
-                  )}
-
-                  {runResult.stderr && (
-                    <div className="space-y-1">
-                      <div className="text-xs font-bold text-rose-700 dark:text-rose-400">
-                        Standard Error
-                      </div>
-                      <pre className="p-3.5 rounded-xl bg-slate-950 text-amber-300 font-mono text-xs overflow-x-auto whitespace-pre-wrap leading-relaxed border border-amber-900/60">
-                        {runResult.stderr}
-                      </pre>
-                    </div>
-                  )}
-
-                  {runResult.status === 'Accepted' && (
-                    <div className="space-y-1">
-                      <div className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                        Standard Output
-                      </div>
-                      <pre className="p-3.5 rounded-xl bg-slate-950 text-emerald-300 font-mono text-xs overflow-x-auto whitespace-pre-wrap leading-relaxed border border-slate-800 min-h-[56px]">
-                        {runResult.stdout || '(Program exited with empty stdout)'}
-                      </pre>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* MODE 3: TEST (EVALUATED SUBMISSION — HIDES REFERENCE SOLUTION & HINTS) */}
-      {mode === 'test' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left: Strictly Problem Specification Only (No Solution, No Algorithm, No Dry Run) */}
-          <div className="lg:col-span-5 bg-white dark:bg-slate-900 border border-blue-100 dark:border-slate-800 rounded-2xl p-6 shadow-xs space-y-5">
-            <div className="space-y-1 pb-3 border-b border-slate-100 dark:border-slate-800">
-              <div className="text-xs font-semibold text-[#1D4ED8] dark:text-sky-400">
-                Test Mode · Solution &amp; Hints Hidden
-              </div>
-              <h2 className="text-lg font-bold text-[#0F294A] dark:text-white">
-                {question.title}
-              </h2>
-            </div>
-
-            <div className="space-y-2">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Problem Statement
-              </h3>
-              <p className="text-sm text-slate-800 dark:text-slate-100 leading-relaxed font-medium">
-                {question.originalStatement}
-              </p>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                {question.problemExplanation}
-              </p>
-            </div>
-
-            <div className="space-y-1.5 pt-3 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300">
-              <div>
-                <span className="font-bold text-slate-900 dark:text-white">Input Format:</span>{' '}
-                {question.inputFormat}
-              </div>
-              <div>
-                <span className="font-bold text-slate-900 dark:text-white">Output Format:</span>{' '}
-                {question.outputFormat}
-              </div>
-            </div>
-
-            <div className="space-y-2.5 pt-3 border-t border-slate-100 dark:border-slate-800 text-xs font-mono">
-              <h3 className="font-sans text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Sample Reference
-              </h3>
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-                <div className="font-sans text-[11px] font-semibold text-slate-500">
-                  Sample Input
-                </div>
-                <pre className="mt-1 whitespace-pre-wrap text-slate-900 dark:text-slate-100">
-                  {question.sampleInput || '(none)'}
-                </pre>
-              </div>
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-                <div className="font-sans text-[11px] font-semibold text-slate-500">
-                  Sample Output
-                </div>
-                <pre className="mt-1 whitespace-pre-wrap text-emerald-700 dark:text-emerald-400 font-bold">
-                  {question.sampleOutput}
-                </pre>
-              </div>
-            </div>
-
-            {question.status === 'needs_clarification' && (
-              <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 space-y-1">
-                <div className="font-bold flex items-center gap-1.5">
-                  <FileWarning className="w-4 h-4 shrink-0" />
-                  <span>Needs Clarification</span>
-                </div>
-                <p className="leading-relaxed">
-                  {question.clarificationNote ||
-                    'Automated grading is paused for this question because part of the original classroom menu options were cut off.'}
-                </p>
-              </div>
-            )}
-          </div>
-
-          {/* Right: Test Editor + Evaluation Report */}
-          <div className="lg:col-span-7 space-y-4">
-            <div className="bg-[#0F172A] rounded-2xl border border-slate-800 shadow-sm overflow-hidden flex flex-col">
-              <div className="px-4 py-3 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
-                <div className="flex items-center gap-2.5">
-                  <FlaskConical className="w-4 h-4 text-sky-400" />
-                  <span className="font-bold text-white">Test Submission Editor</span>
-                  <span className="text-slate-500">·</span>
-                  <span className="font-mono text-sky-300 font-semibold">
-                    {languageConfig.compilerLabel}
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-2 flex-wrap">
-                  <button
-                    type="button"
-                    onClick={() => setTestCode(practiceCode)}
-                    className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition-colors cursor-pointer"
-                    title="Import your code from Practice mode"
-                  >
-                    Import from Practice
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleCopyText(testCode, setCopiedTest)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition-colors cursor-pointer"
-                  >
-                    {copiedTest ? (
-                      <>
-                        <CheckCheck className="w-3.5 h-3.5 text-emerald-400" />
-                        <span>Copied</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3.5 h-3.5" />
-                        <span>Copy</span>
-                      </>
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTestCode(DEFAULT_C_STARTER_CODE)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition-colors cursor-pointer"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Reset</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTestCode('')}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-950/60 text-slate-200 hover:text-rose-300 text-xs font-medium transition-colors cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>Clear</span>
-                  </button>
-                </div>
-              </div>
-
-              <div className="p-4 bg-[#0B1120]">
-                <textarea
-                  ref={testEditorRef}
-                  aria-label="Test Mode C17 Code Editor"
-                  value={testCode}
-                  onChange={(e) => setTestCode(e.target.value)}
-                  onKeyDown={(e) => handleTabIndent(e, testCode, setTestCode)}
-                  spellCheck={false}
-                  rows={15}
-                  className="w-full bg-transparent border-0 focus:outline-none resize-y font-mono text-[13px] text-emerald-300 placeholder-slate-500 leading-relaxed min-h-[290px]"
-                  placeholder="// Write your complete C17 solution here and submit for automated grading..."
-                />
-              </div>
-
-              <div className="px-4 py-3 bg-slate-900 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3">
-                <span className="text-[11px] font-mono text-slate-400">
-                  Evaluated against normal &amp; hidden boundary cases
-                </span>
                 <button
                   type="button"
                   disabled={isRunning || isSubmitting}
-                  onClick={handleSubmitTestCode}
-                  className="inline-flex items-center gap-1.5 px-5 py-2 text-xs font-bold rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-60 text-white transition-colors cursor-pointer whitespace-nowrap"
+                  onClick={handleSubmitSolution}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-60 text-white transition-colors cursor-pointer whitespace-nowrap"
                 >
                   {isSubmitting ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
                   ) : (
                     <Send className="w-3.5 h-3.5" />
                   )}
-                  <span>{isSubmitting ? 'Evaluating Solution...' : 'Submit Solution'}</span>
+                  <span>{isSubmitting ? 'Checking...' : 'Submit Solution'}</span>
                 </button>
               </div>
             </div>
+          </div>
 
-            {/* Automated Evaluation Report */}
-            <div className="bg-white dark:bg-slate-900 border border-blue-100 dark:border-slate-800 rounded-2xl p-5 shadow-xs space-y-4">
-              {isSubmitting ? (
-                <div className="py-8 text-center text-xs text-slate-500 space-y-2">
-                  <Loader2 className="w-5 h-5 animate-spin mx-auto text-[#1D4ED8]" />
-                  <div>Compiling with GCC C17 and running all visible &amp; hidden test cases...</div>
+          {/* Custom Input */}
+          <div
+            className={`bg-white dark:bg-slate-900 border rounded-2xl p-4 shadow-xs space-y-2 transition-colors ${
+              missingInputMessage
+                ? 'border-amber-400 dark:border-amber-600 ring-2 ring-amber-400/20'
+                : 'border-blue-100 dark:border-slate-800'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="cpp-custom-input"
+                className="text-xs font-bold text-[#0F294A] dark:text-white"
+              >
+                Custom Input
+              </label>
+              <div className="flex items-center gap-3 text-xs">
+                <button
+                  type="button"
+                  onClick={handleLoadSampleInput}
+                  className="font-semibold text-[#1D4ED8] dark:text-sky-400 hover:underline cursor-pointer"
+                >
+                  Use Sample Input
+                </button>
+                {customInput && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCustomInput('');
+                      setMissingInputMessage(null);
+                    }}
+                    className="text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+            </div>
+            <textarea
+              ref={customInputRef}
+              id="cpp-custom-input"
+              value={customInput}
+              onChange={(e) => {
+                setCustomInput(e.target.value);
+                if (missingInputMessage) {
+                  setMissingInputMessage(null);
+                }
+              }}
+              rows={3}
+              placeholder="Enter keyboard input for cin / scanf() here..."
+              className="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/30 resize-y"
+            />
+          </div>
+
+          {/* Simplified Result Section: "Your Output" */}
+          <div
+            ref={outputRef}
+            className="bg-white dark:bg-slate-900 border border-blue-100 dark:border-slate-800 rounded-2xl p-5 shadow-xs space-y-3"
+          >
+            <div className="flex items-center gap-2">
+              <Terminal className="w-4 h-4 text-[#0F294A] dark:text-sky-400" />
+              <h2 className="text-sm font-bold text-[#0F294A] dark:text-white">Your Output</h2>
+            </div>
+
+            {isRunning || isSubmitting ? (
+              <div className="py-6 text-center text-xs text-slate-500 space-y-2">
+                <Loader2 className="w-5 h-5 animate-spin mx-auto text-[#1D4ED8]" />
+                <div>
+                  {isSubmitting
+                    ? 'Checking your solution against question test cases...'
+                    : 'Compiling and running your C++17 program...'}
                 </div>
-              ) : !submitResult ? (
-                <div className="py-7 text-center rounded-xl bg-slate-50 dark:bg-slate-950/50 border border-dashed border-slate-200 dark:border-slate-800 space-y-1.5">
-                  <Send className="w-5 h-5 text-slate-400 mx-auto" />
-                  <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Ready for Evaluation
+              </div>
+            ) : missingInputMessage ? (
+              <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 space-y-2">
+                <div className="flex items-center gap-2 text-xs font-bold text-amber-900 dark:text-amber-300">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <span>Input Required</span>
+                </div>
+                <p className="text-xs sm:text-sm text-amber-900/90 dark:text-amber-200 leading-relaxed">
+                  {missingInputMessage}
+                </p>
+                {question.sampleInput && question.sampleInput !== '(none)' && (
+                  <button
+                    type="button"
+                    onClick={handleLoadSampleInput}
+                    className="inline-flex items-center text-xs font-bold text-[#1D4ED8] dark:text-sky-400 hover:underline cursor-pointer"
+                  >
+                    Use Sample Input →
+                  </button>
+                )}
+              </div>
+            ) : lastAction === null ? (
+              <div className="py-5 px-4 text-center rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
+                Click <strong className="text-slate-700 dark:text-slate-200">Run Code</strong> to see your program output, or{' '}
+                <strong className="text-slate-700 dark:text-slate-200">Submit Solution</strong> to check your answer.
+              </div>
+            ) : lastAction === 'run' && runResult ? (
+              !runResult.configured || runResult.status === 'Service Unavailable' ? (
+                <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs sm:text-sm text-amber-900 dark:text-amber-200 flex items-start gap-2.5">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>
+                    {runResult.error ||
+                      'Code execution is currently unavailable. Please try again in a moment.'}
+                  </span>
+                </div>
+              ) : runResult.status === 'Compilation Error' && compileDiagnostic ? (
+                <div className="space-y-3">
+                  <div className="p-4 rounded-xl bg-rose-50/90 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 space-y-1.5">
+                    <div className="text-xs font-bold uppercase tracking-wide text-rose-700 dark:text-rose-400">
+                      Compilation Error
+                    </div>
+                    <p className="text-sm font-bold text-rose-950 dark:text-rose-100">
+                      {compileDiagnostic.summary}
+                    </p>
+                    <p className="text-xs sm:text-sm text-rose-900/90 dark:text-rose-200">
+                      Suggestion: {compileDiagnostic.suggestion}
+                    </p>
                   </div>
-                  <p className="text-[11px] text-slate-500 max-w-md mx-auto">
-                    Submit your C17 solution to receive compilation diagnostics, test case pass/fail scores, and correctness feedback. Only passing submissions mark this question as Solved.
+
+                  {compileDiagnostic.rawDetails && (
+                    <div>
+                      <button
+                        type="button"
+                        onClick={() => setShowTechnicalDetails((prev) => !prev)}
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-[#0F294A] dark:hover:text-white cursor-pointer"
+                      >
+                        {showTechnicalDetails ? (
+                          <ChevronUp className="w-3.5 h-3.5" />
+                        ) : (
+                          <ChevronDown className="w-3.5 h-3.5" />
+                        )}
+                        <span>Technical Details</span>
+                      </button>
+                      {showTechnicalDetails && (
+                        <pre className="mt-2 p-3.5 rounded-xl bg-slate-950 text-rose-300 font-mono text-xs overflow-x-auto whitespace-pre-wrap leading-relaxed border border-rose-900/50">
+                          {compileDiagnostic.rawDetails}
+                        </pre>
+                      )}
+                    </div>
+                  )}
+                </div>
+              ) : runResult.status === 'Runtime Error' ||
+                runResult.status === 'Time Limit Exceeded' ? (
+                <div className="space-y-2.5">
+                  {runResult.stdout && (
+                    <pre className="p-3.5 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto whitespace-pre-wrap leading-relaxed border border-slate-800">
+                      {runResult.stdout}
+                    </pre>
+                  )}
+                  <div className="text-xs font-bold text-rose-700 dark:text-rose-400">
+                    {runResult.status === 'Time Limit Exceeded'
+                      ? 'Time Limit Exceeded'
+                      : 'Runtime Error'}
+                  </div>
+                  <pre className="p-3.5 rounded-xl bg-slate-950 text-amber-300 font-mono text-xs overflow-x-auto whitespace-pre-wrap leading-relaxed border border-amber-900/50">
+                    {runResult.stderr || runResult.statusDescription || 'Program stopped with an error.'}
+                  </pre>
+                </div>
+              ) : (
+                <pre className="p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-sm overflow-x-auto whitespace-pre-wrap leading-relaxed border border-slate-800 min-h-[60px]">
+                  {runResult.stdout || '(No output printed)'}
+                </pre>
+              )
+            ) : lastAction === 'submit' && submitResult ? (
+              !submitResult.configured || submitResult.verdict === 'Service Unavailable' ? (
+                <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs sm:text-sm text-amber-900 dark:text-amber-200 flex items-start gap-2.5">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>
+                    {submitResult.error ||
+                      'Code evaluation is currently unavailable. Please try again in a moment.'}
+                  </span>
+                </div>
+              ) : submitResult.verdict === 'Needs Clarification' ? (
+                <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs sm:text-sm text-amber-900 dark:text-amber-200">
+                  {submitResult.feedbackSummary}
+                </div>
+              ) : submitResult.markedSolved ? (
+                <div className="p-5 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 space-y-1.5">
+                  <div className="text-2xl sm:text-3xl font-extrabold text-emerald-700 dark:text-emerald-400 tracking-tight">
+                    ✓ Right Answer
+                  </div>
+                  <p className="text-xs sm:text-sm text-emerald-900/90 dark:text-emerald-200">
+                    Your solution passed all test cases and is marked as solved.
                   </p>
                 </div>
               ) : (
-                <div className="space-y-4">
-                  {/* Verdict + Score Header */}
-                  <div
-                    className={`p-4 rounded-xl border flex flex-wrap items-center justify-between gap-3 ${
-                      submitResult.verdict === 'Passed'
-                        ? 'bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200'
-                        : submitResult.verdict === 'Needs Clarification'
-                        ? 'bg-amber-50/70 dark:bg-amber-950/20 border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200'
-                        : 'bg-rose-50/70 dark:bg-rose-950/20 border-rose-200 dark:border-rose-800 text-rose-900 dark:text-rose-200'
-                    }`}
-                  >
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2 text-sm font-bold">
-                        {submitResult.verdict === 'Passed' ? (
-                          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                        ) : submitResult.verdict === 'Needs Clarification' ? (
-                          <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-                        ) : (
-                          <XCircle className="w-4 h-4 text-rose-600 shrink-0" />
-                        )}
-                        <span>Verdict: {submitResult.verdict}</span>
-                      </div>
-                      <div className="text-xs opacity-90">
-                        Compilation: {submitResult.compilationStatus}
-                        {submitResult.markedSolved ? ' · Marked as Solved' : ' · Not Marked Solved'}
-                      </div>
+                <div className="space-y-3">
+                  <div className="p-5 rounded-xl bg-rose-50/80 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 space-y-1.5">
+                    <div className="text-2xl sm:text-3xl font-extrabold text-rose-700 dark:text-rose-400 tracking-tight">
+                      ✕ Wrong Answer
                     </div>
-
-                    <div className="flex items-center gap-4">
-                      {submitResult.totalCount > 0 && (
-                        <div className="text-right font-mono tabular-nums">
-                          <div className="text-base font-extrabold">
-                            {submitResult.scoreLabel} ({submitResult.scorePercent}%)
-                          </div>
-                          <div className="text-[11px] opacity-80">Test Cases Passed</div>
-                        </div>
-                      )}
-                      {!submitResult.markedSolved && (
-                        <button
-                          type="button"
-                          onClick={handleRetryTest}
-                          className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 text-xs font-bold hover:bg-slate-50 cursor-pointer whitespace-nowrap"
-                        >
-                          Retry
-                        </button>
-                      )}
-                    </div>
+                    {compileDiagnostic ? (
+                      <>
+                        <p className="text-sm font-bold text-rose-950 dark:text-rose-100">
+                          {compileDiagnostic.summary}
+                        </p>
+                        <p className="text-xs sm:text-sm text-rose-900/90 dark:text-rose-200">
+                          Suggestion: {compileDiagnostic.suggestion}
+                        </p>
+                      </>
+                    ) : (
+                      shortSubmitHint && (
+                        <p className="text-xs sm:text-sm text-rose-900/90 dark:text-rose-200">
+                          {shortSubmitHint}
+                        </p>
+                      )
+                    )}
                   </div>
 
-                  {/* Diagnostic Feedback & Suggestions */}
-                  {submitResult.feedbackSummary && (
-                    <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
-                      <div className="font-bold text-[#0F294A] dark:text-white">
-                        Feedback Summary
-                      </div>
-                      <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
-                        {submitResult.feedbackSummary}
-                      </p>
-                      {submitResult.suggestions && submitResult.suggestions.length > 0 && (
-                        <ul className="space-y-1 pt-1 text-slate-600 dark:text-slate-400">
-                          {submitResult.suggestions.map((s, idx) => (
-                            <li key={idx} className="flex items-start gap-2">
-                              <span>·</span>
-                              <span>{s}</span>
-                            </li>
-                          ))}
-                        </ul>
+                  {compileDiagnostic?.rawDetails && (
+                    <div>
+                      <button
+                        type="button"
+                        onClick={() => setShowTechnicalDetails((prev) => !prev)}
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-[#0F294A] dark:hover:text-white cursor-pointer"
+                      >
+                        {showTechnicalDetails ? (
+                          <ChevronUp className="w-3.5 h-3.5" />
+                        ) : (
+                          <ChevronDown className="w-3.5 h-3.5" />
+                        )}
+                        <span>Technical Details</span>
+                      </button>
+                      {showTechnicalDetails && (
+                        <pre className="mt-2 p-3.5 rounded-xl bg-slate-950 text-rose-300 font-mono text-xs overflow-x-auto whitespace-pre-wrap leading-relaxed border border-rose-900/50">
+                          {compileDiagnostic.rawDetails}
+                        </pre>
                       )}
                     </div>
                   )}
 
-                  {submitResult.compileOutput && (
-                    <div className="space-y-1">
-                      <div className="text-xs font-bold text-rose-700 dark:text-rose-400">
-                        Compiler Error Output
-                      </div>
-                      <pre className="p-3.5 rounded-xl bg-slate-950 text-rose-300 font-mono text-xs overflow-x-auto whitespace-pre-wrap border border-rose-900/60">
-                        {submitResult.compileOutput}
-                      </pre>
-                    </div>
-                  )}
-
-                  {submitResult.stderr && (
-                    <div className="space-y-1">
-                      <div className="text-xs font-bold text-rose-700 dark:text-rose-400">
-                        Runtime Error Output
-                      </div>
-                      <pre className="p-3.5 rounded-xl bg-slate-950 text-amber-300 font-mono text-xs overflow-x-auto whitespace-pre-wrap border border-amber-900/60">
-                        {submitResult.stderr}
-                      </pre>
-                    </div>
-                  )}
-
-                  {/* Test Case Breakdown (Hidden inputs/expected outputs stay private) */}
-                  {submitResult.caseResults.length > 0 && (
-                    <div className="space-y-2.5">
-                      <div className="text-xs font-bold text-[#0F294A] dark:text-white">
-                        Test Case Results
-                      </div>
-                      {submitResult.caseResults.map((tc) => (
-                        <div
-                          key={tc.caseNumber}
-                          className={`p-3.5 rounded-xl border text-xs space-y-2 ${
-                            tc.passed
-                              ? 'bg-emerald-50/40 dark:bg-emerald-950/10 border-emerald-200 dark:border-emerald-900/60'
-                              : 'bg-rose-50/40 dark:bg-rose-950/10 border-rose-200 dark:border-rose-900/60'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-bold text-slate-900 dark:text-white">
-                              Case {tc.caseNumber}: {tc.label}
-                            </span>
-                            <span
-                              className={`font-semibold ${
-                                tc.passed
-                                  ? 'text-emerald-700 dark:text-emerald-400'
-                                  : 'text-rose-700 dark:text-rose-400'
-                              }`}
-                            >
-                              {tc.statusDescription}
-                            </span>
-                          </div>
-
-                          {tc.isHidden ? (
-                            <p className="text-[11px] text-slate-600 dark:text-slate-400">
-                              {tc.passed
-                                ? 'Hidden boundary test case passed.'
-                                : tc.hint ||
-                                  'Hidden test case failed. Test boundary values such as zero, negative inputs, or loop limits.'}
-                            </p>
-                          ) : (
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 font-mono text-[11px]">
-                              <div className="p-2 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-                                <div className="font-sans text-[10px] text-slate-500">Input</div>
-                                <div className="mt-0.5 break-words whitespace-pre-wrap">
-                                  {tc.input || '(none)'}
-                                </div>
-                              </div>
-                              <div className="p-2 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-                                <div className="font-sans text-[10px] text-slate-500">Expected</div>
-                                <div className="mt-0.5 break-words whitespace-pre-wrap text-emerald-700 dark:text-emerald-400">
-                                  {tc.expectedOutput}
-                                </div>
-                              </div>
-                              <div className="p-2 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-                                <div className="font-sans text-[10px] text-slate-500">
-                                  Your Output
-                                </div>
-                                <div
-                                  className={`mt-0.5 break-words whitespace-pre-wrap ${
-                                    tc.passed
-                                      ? 'text-emerald-700 dark:text-emerald-400'
-                                      : 'text-rose-700 dark:text-rose-400'
-                                  }`}
-                                >
-                                  {tc.actualOutput || '(empty)'}
-                                </div>
-                              </div>
-                            </div>
-                          )}
-
-                          {!tc.isHidden && !tc.passed && tc.hint && (
-                            <p className="text-[11px] text-rose-800 dark:text-rose-300">
-                              Suggestion: {tc.hint}
-                            </p>
-                          )}
-                        </div>
-                      ))}
-                    </div>
+                  {!compileDiagnostic && submitResult.stderr && (
+                    <pre className="p-3.5 rounded-xl bg-slate-950 text-amber-300 font-mono text-xs overflow-x-auto whitespace-pre-wrap leading-relaxed border border-amber-900/50">
+                      {submitResult.stderr}
+                    </pre>
                   )}
                 </div>
-              )}
-            </div>
+              )
+            ) : null}
           </div>
         </div>
-      )}
+      </div>
     </div>
   );
 };

@@ -13,7 +13,8 @@ WHERE schemaname = 'public'
     'student_aptitude_attempts',
     'student_solved_coding_questions',
     'student_interview_reports',
-    'student_interview_prep_progress'
+    'student_interview_prep_progress',
+    'student_interview_topic_progress'
   )
 ORDER BY tablename;
 
@@ -26,4 +27,6 @@ SELECT 'student_solved_coding_questions', COUNT(*) FROM public.student_solved_co
 UNION ALL
 SELECT 'student_interview_reports', COUNT(*) FROM public.student_interview_reports
 UNION ALL
-SELECT 'student_interview_prep_progress', COUNT(*) FROM public.student_interview_prep_progress;
+SELECT 'student_interview_prep_progress', COUNT(*) FROM public.student_interview_prep_progress
+UNION ALL
+SELECT 'student_interview_topic_progress', COUNT(*) FROM public.student_interview_topic_progress;

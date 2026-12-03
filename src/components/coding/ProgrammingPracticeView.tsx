@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   CTopicGroup,
   CTopicId,
@@ -15,9 +15,13 @@ import {
 } from '../../data/cProblemsDataset';
 import {
   ACTIVE_PROGRAMMING_LANGUAGE,
-  DEFAULT_C_STARTER_CODE,
+  DEFAULT_CPP_STARTER_CODE,
   getActiveLanguageConfig,
 } from '../../data/languageConfig';
+import {
+  doesProgramRequireInput,
+  parseCompilationError,
+} from '../../utils/cppDiagnostics';
 import { CTopicLessonPanel } from './CTopicLessonPanel';
 import { CQuestionWorkspaceView } from './CQuestionWorkspaceView';
 import {
@@ -27,6 +31,8 @@ import {
   BookOpen,
   CheckCheck,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Circle,
   Code2,
   Copy,
@@ -81,13 +87,36 @@ export const ProgrammingPracticeView: React.FC<ProgrammingPracticeViewProps> = (
   const [difficultyFilter, setDifficultyFilter] = useState<'All' | CQuestionDifficulty>('All');
   const [statusFilter, setStatusFilter] = useState<'All' | 'Solved' | 'Todo'>('All');
 
-  // Standalone C17 Playground modal/view state
+  // Standalone C++17 Playground modal/view state
   const [playgroundOpen, setPlaygroundOpen] = useState(false);
-  const [playgroundCode, setPlaygroundCode] = useState(DEFAULT_C_STARTER_CODE);
+  const [playgroundCode, setPlaygroundCode] = useState(DEFAULT_CPP_STARTER_CODE);
   const [playgroundStdin, setPlaygroundStdin] = useState('');
   const [copiedPlayground, setCopiedPlayground] = useState(false);
   const [isRunningPlayground, setIsRunningPlayground] = useState(false);
   const [playgroundResult, setPlaygroundResult] = useState<CodeExecutionResult | null>(null);
+  const [playgroundMissingInput, setPlaygroundMissingInput] = useState<string | null>(null);
+  const [showPlaygroundTechDetails, setShowPlaygroundTechDetails] = useState(false);
+  const [playgroundCodeEdited, setPlaygroundCodeEdited] = useState(false);
+
+  const playgroundEditorRef = useRef<HTMLTextAreaElement>(null);
+  const playgroundGutterRef = useRef<HTMLDivElement>(null);
+  const playgroundInputRef = useRef<HTMLTextAreaElement>(null);
+
+  const playgroundLineNumbers = useMemo(() => {
+    const count = Math.max(16, playgroundCode.split('\n').length);
+    return Array.from({ length: count }, (_, idx) => idx + 1);
+  }, [playgroundCode]);
+
+  const playgroundDiagnostic = useMemo(() => {
+    if (playgroundResult?.status === 'Compilation Error') {
+      return parseCompilationError(playgroundResult.compileOutput);
+    }
+    return null;
+  }, [playgroundResult]);
+
+  const playgroundErrorLine = !playgroundCodeEdited
+    ? playgroundDiagnostic?.lineNumber ?? null
+    : null;
 
   const solvedSet = useMemo(() => new Set(solvedProblemIds), [solvedProblemIds]);
   const stats = useMemo(() => getCQuestionStats(solvedProblemIds), [solvedProblemIds]);
@@ -156,12 +185,29 @@ export const ProgrammingPracticeView: React.FC<ProgrammingPracticeViewProps> = (
     setPlaygroundCode(code);
     setPlaygroundStdin(sampleInput ?? '');
     setPlaygroundResult(null);
+    setPlaygroundMissingInput(null);
+    setShowPlaygroundTechDetails(false);
+    setPlaygroundCodeEdited(false);
     setPlaygroundOpen(true);
     setActiveQuestionId(null);
   };
 
   const handleRunPlayground = async () => {
     if (isRunningPlayground) return;
+
+    if (doesProgramRequireInput(playgroundCode) && playgroundStdin.trim().length === 0) {
+      setPlaygroundMissingInput(
+        'Your program expects keyboard input (such as scanf or cin). Please enter the required input in Custom Input, then click Run Code.'
+      );
+      setPlaygroundResult(null);
+      setShowPlaygroundTechDetails(false);
+      playgroundInputRef.current?.focus();
+      return;
+    }
+
+    setPlaygroundMissingInput(null);
+    setShowPlaygroundTechDetails(false);
+    setPlaygroundCodeEdited(false);
     setIsRunningPlayground(true);
     try {
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -190,13 +236,13 @@ export const ProgrammingPracticeView: React.FC<ProgrammingPracticeViewProps> = (
           compileOutput: '',
           timeSeconds: null,
           memoryKb: null,
-          error: 'Could not reach the C17 execution backend.',
+          error: 'Code execution is currently unavailable. Please try again later.',
         }
       );
     } catch {
       setPlaygroundResult({
         success: false,
-        configured: true,
+        configured: false,
         language: ACTIVE_PROGRAMMING_LANGUAGE,
         status: 'Service Unavailable',
         statusDescription: 'Network Error',
@@ -205,7 +251,7 @@ export const ProgrammingPracticeView: React.FC<ProgrammingPracticeViewProps> = (
         compileOutput: '',
         timeSeconds: null,
         memoryKb: null,
-        error: 'Network error communicating with the C17 execution backend.',
+        error: 'Code execution is currently unavailable. Please check your connection and try again.',
       });
     } finally {
       setIsRunningPlayground(false);
@@ -243,7 +289,7 @@ export const ProgrammingPracticeView: React.FC<ProgrammingPracticeViewProps> = (
     );
   }
 
-  // VIEW 4: INDEPENDENT GENERAL-PURPOSE C17 PLAYGROUND
+  // VIEW 4: INDEPENDENT GENERAL-PURPOSE C++17 PLAYGROUND
   if (playgroundOpen) {
     return (
       <div className="space-y-5">
@@ -259,10 +305,10 @@ export const ProgrammingPracticeView: React.FC<ProgrammingPracticeViewProps> = (
             </button>
             <div>
               <h1 className="text-base sm:text-lg font-bold text-[#0F294A] dark:text-white">
-                General-Purpose C17 Playground
+                General-Purpose C++17 Playground
               </h1>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Write, compile, and run any valid C17 program independently.
+                Write, compile, and run any valid C++17 program independently.
               </p>
             </div>
           </div>
@@ -304,15 +350,27 @@ export const ProgrammingPracticeView: React.FC<ProgrammingPracticeViewProps> = (
                 </button>
                 <button
                   type="button"
-                  onClick={() => setPlaygroundCode(DEFAULT_C_STARTER_CODE)}
+                  onClick={() => {
+                    setPlaygroundCode(DEFAULT_CPP_STARTER_CODE);
+                    setPlaygroundResult(null);
+                    setPlaygroundMissingInput(null);
+                    setShowPlaygroundTechDetails(false);
+                    setPlaygroundCodeEdited(true);
+                  }}
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Hello World</span>
+                  <span>Reset</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => setPlaygroundCode('')}
+                  onClick={() => {
+                    setPlaygroundCode('');
+                    setPlaygroundResult(null);
+                    setPlaygroundMissingInput(null);
+                    setShowPlaygroundTechDetails(false);
+                    setPlaygroundCodeEdited(true);
+                  }}
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-950/60 text-slate-200 hover:text-rose-300 text-xs font-medium cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
@@ -321,15 +379,62 @@ export const ProgrammingPracticeView: React.FC<ProgrammingPracticeViewProps> = (
               </div>
             </div>
 
-            <div className="p-4 bg-[#0B1120]">
+            <div className="bg-[#0B1120] flex items-stretch overflow-hidden">
+              <div
+                ref={playgroundGutterRef}
+                aria-hidden="true"
+                className="py-4 pl-2 pr-2 bg-[#080D1A] border-r border-slate-800/80 text-right font-mono text-[13px] leading-relaxed text-slate-500 select-none overflow-hidden w-12 shrink-0 max-h-[540px]"
+              >
+                {playgroundLineNumbers.map((n) => (
+                  <div
+                    key={n}
+                    className={
+                      playgroundErrorLine === n
+                        ? 'bg-rose-500/25 text-rose-300 font-bold rounded-xs px-1 -mx-0.5'
+                        : 'px-0.5'
+                    }
+                  >
+                    {n}
+                  </div>
+                ))}
+              </div>
               <textarea
-                aria-label="Standalone C17 Playground Editor"
+                ref={playgroundEditorRef}
+                aria-label="Standalone C++17 Playground Editor"
                 value={playgroundCode}
-                onChange={(e) => setPlaygroundCode(e.target.value)}
+                onChange={(e) => {
+                  setPlaygroundCode(e.target.value);
+                  setPlaygroundCodeEdited(true);
+                  if (playgroundMissingInput) {
+                    setPlaygroundMissingInput(null);
+                  }
+                }}
+                onScroll={() => {
+                  if (playgroundEditorRef.current && playgroundGutterRef.current) {
+                    playgroundGutterRef.current.scrollTop = playgroundEditorRef.current.scrollTop;
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Tab') {
+                    e.preventDefault();
+                    const target = e.currentTarget;
+                    const start = target.selectionStart;
+                    const end = target.selectionEnd;
+                    setPlaygroundCode(
+                      playgroundCode.substring(0, start) + '    ' + playgroundCode.substring(end)
+                    );
+                    setPlaygroundCodeEdited(true);
+                    setPlaygroundMissingInput(null);
+                    requestAnimationFrame(() => {
+                      target.selectionStart = start + 4;
+                      target.selectionEnd = start + 4;
+                    });
+                  }
+                }}
                 spellCheck={false}
                 rows={16}
-                className="w-full bg-transparent border-0 focus:outline-none resize-y font-mono text-[13px] text-emerald-300 placeholder-slate-500 leading-relaxed min-h-[320px]"
-                placeholder="// Write any valid C17 program here..."
+                className="w-full p-4 bg-transparent border-0 focus:outline-none resize-y font-mono text-[13px] text-emerald-300 placeholder-slate-500 leading-relaxed min-h-[320px] max-h-[540px]"
+                placeholder="// Write any valid C++17 program here..."
               />
             </div>
 
@@ -348,93 +453,144 @@ export const ProgrammingPracticeView: React.FC<ProgrammingPracticeViewProps> = (
                 ) : (
                   <Play className="w-3.5 h-3.5 fill-white" />
                 )}
-                <span>{isRunningPlayground ? 'Compiling & Running...' : 'Run Code'}</span>
+                <span>{isRunningPlayground ? 'Running...' : 'Run Code'}</span>
               </button>
             </div>
           </div>
 
           <div className="lg:col-span-5 bg-white dark:bg-slate-900 border border-blue-100 dark:border-slate-800 rounded-2xl p-5 shadow-xs space-y-4">
             <div className="space-y-2">
-              <label
-                htmlFor="c17-playground-stdin"
-                className="text-xs font-bold text-[#0F294A] dark:text-white block"
-              >
-                Custom Input (stdin)
-              </label>
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="cpp-playground-stdin"
+                  className="text-xs font-bold text-[#0F294A] dark:text-white block"
+                >
+                  Custom Input
+                </label>
+                {playgroundStdin && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPlaygroundStdin('');
+                      setPlaygroundMissingInput(null);
+                    }}
+                    className="text-xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
               <textarea
-                id="c17-playground-stdin"
+                ref={playgroundInputRef}
+                id="cpp-playground-stdin"
                 value={playgroundStdin}
-                onChange={(e) => setPlaygroundStdin(e.target.value)}
+                onChange={(e) => {
+                  setPlaygroundStdin(e.target.value);
+                  if (playgroundMissingInput) {
+                    setPlaygroundMissingInput(null);
+                  }
+                }}
                 rows={4}
-                placeholder="Optional input for scanf()..."
-                className="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/30 resize-y"
+                placeholder="Enter keyboard input for cin / scanf()..."
+                className={`w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border font-mono text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 resize-y ${
+                  playgroundMissingInput
+                    ? 'border-amber-400 dark:border-amber-600 focus:ring-amber-400/30'
+                    : 'border-slate-200 dark:border-slate-800 focus:ring-[#1D4ED8]/30'
+                }`}
               />
             </div>
 
-            {isRunningPlayground ? (
-              <div className="py-8 text-center text-xs text-slate-500 space-y-2">
-                <Loader2 className="w-5 h-5 animate-spin mx-auto text-emerald-600" />
-                <div>Running your C17 code...</div>
+            <div className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <div className="flex items-center gap-2">
+                <Terminal className="w-4 h-4 text-[#0F294A] dark:text-sky-400" />
+                <h2 className="text-sm font-bold text-[#0F294A] dark:text-white">Your Output</h2>
               </div>
-            ) : !playgroundResult ? (
-              <div className="py-8 text-center rounded-xl bg-slate-50 dark:bg-slate-950/50 border border-dashed border-slate-200 dark:border-slate-800 space-y-1.5">
-                <Terminal className="w-5 h-5 text-slate-400 mx-auto" />
-                <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Output Console
+
+              {isRunningPlayground ? (
+                <div className="py-8 text-center text-xs text-slate-500 space-y-2">
+                  <Loader2 className="w-5 h-5 animate-spin mx-auto text-[#1D4ED8]" />
+                  <div>Compiling and running your C++17 program...</div>
                 </div>
-                <p className="text-[11px] text-slate-500 max-w-xs mx-auto">
-                  Click Run Code to execute your program and inspect stdout or compiler diagnostics.
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <div
-                  className={`p-3 rounded-xl border flex items-center justify-between gap-2 text-xs ${
-                    playgroundResult.status === 'Accepted'
-                      ? 'bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200'
-                      : 'bg-rose-50/70 dark:bg-rose-950/20 border-rose-200 dark:border-rose-800 text-rose-900 dark:text-rose-200'
-                  }`}
-                >
-                  <span className="font-bold flex items-center gap-1.5">
-                    {playgroundResult.status === 'Accepted' ? (
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                    ) : (
-                      <AlertTriangle className="w-4 h-4 text-rose-600" />
-                    )}
-                    <span>{playgroundResult.status}</span>
+              ) : playgroundMissingInput ? (
+                <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 space-y-1.5">
+                  <div className="flex items-center gap-2 text-xs font-bold text-amber-900 dark:text-amber-300">
+                    <AlertTriangle className="w-4 h-4 shrink-0" />
+                    <span>Input Required</span>
+                  </div>
+                  <p className="text-xs text-amber-900/90 dark:text-amber-200 leading-relaxed">
+                    {playgroundMissingInput}
+                  </p>
+                </div>
+              ) : !playgroundResult ? (
+                <div className="py-7 px-4 text-center rounded-xl bg-slate-50 dark:bg-slate-950/50 border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
+                  Click <strong className="text-slate-700 dark:text-slate-200">Run Code</strong> to see your program output.
+                </div>
+              ) : !playgroundResult.configured || playgroundResult.status === 'Service Unavailable' ? (
+                <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>
+                    {playgroundResult.error ||
+                      'Code execution is currently unavailable. Please try again in a moment.'}
                   </span>
-                  {playgroundResult.timeSeconds !== null && (
-                    <span className="font-mono text-[11px] tabular-nums">
-                      {playgroundResult.timeSeconds}s
-                    </span>
+                </div>
+              ) : playgroundResult.status === 'Compilation Error' && playgroundDiagnostic ? (
+                <div className="space-y-3">
+                  <div className="p-3.5 rounded-xl bg-rose-50/90 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 space-y-1">
+                    <div className="text-xs font-bold uppercase tracking-wide text-rose-700 dark:text-rose-400">
+                      Compilation Error
+                    </div>
+                    <p className="text-sm font-bold text-rose-950 dark:text-rose-100">
+                      {playgroundDiagnostic.summary}
+                    </p>
+                    <p className="text-xs text-rose-900/90 dark:text-rose-200">
+                      Suggestion: {playgroundDiagnostic.suggestion}
+                    </p>
+                  </div>
+                  {playgroundDiagnostic.rawDetails && (
+                    <div>
+                      <button
+                        type="button"
+                        onClick={() => setShowPlaygroundTechDetails((prev) => !prev)}
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-[#0F294A] dark:hover:text-white cursor-pointer"
+                      >
+                        {showPlaygroundTechDetails ? (
+                          <ChevronUp className="w-3.5 h-3.5" />
+                        ) : (
+                          <ChevronDown className="w-3.5 h-3.5" />
+                        )}
+                        <span>Technical Details</span>
+                      </button>
+                      {showPlaygroundTechDetails && (
+                        <pre className="mt-2 p-3.5 rounded-xl bg-slate-950 text-rose-300 font-mono text-xs overflow-x-auto whitespace-pre-wrap border border-rose-900/50">
+                          {playgroundDiagnostic.rawDetails}
+                        </pre>
+                      )}
+                    </div>
                   )}
                 </div>
-
-                {playgroundResult.error && (
-                  <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200">
-                    {playgroundResult.error}
+              ) : playgroundResult.status === 'Runtime Error' ||
+                playgroundResult.status === 'Time Limit Exceeded' ? (
+                <div className="space-y-2">
+                  {playgroundResult.stdout && (
+                    <pre className="p-3.5 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto whitespace-pre-wrap border border-slate-800">
+                      {playgroundResult.stdout}
+                    </pre>
+                  )}
+                  <div className="text-xs font-bold text-rose-700 dark:text-rose-400">
+                    {playgroundResult.status === 'Time Limit Exceeded'
+                      ? 'Time Limit Exceeded'
+                      : 'Runtime Error'}
                   </div>
-                )}
-
-                {playgroundResult.compileOutput && (
-                  <pre className="p-3.5 rounded-xl bg-slate-950 text-rose-300 font-mono text-xs overflow-x-auto whitespace-pre-wrap border border-rose-900/60">
-                    {playgroundResult.compileOutput}
+                  <pre className="p-3.5 rounded-xl bg-slate-950 text-amber-300 font-mono text-xs overflow-x-auto whitespace-pre-wrap border border-amber-900/50">
+                    {playgroundResult.stderr || playgroundResult.statusDescription}
                   </pre>
-                )}
-
-                {playgroundResult.stderr && (
-                  <pre className="p-3.5 rounded-xl bg-slate-950 text-amber-300 font-mono text-xs overflow-x-auto whitespace-pre-wrap border border-amber-900/60">
-                    {playgroundResult.stderr}
-                  </pre>
-                )}
-
-                {playgroundResult.status === 'Accepted' && (
-                  <pre className="p-3.5 rounded-xl bg-slate-950 text-emerald-300 font-mono text-xs overflow-x-auto whitespace-pre-wrap border border-slate-800 min-h-[72px]">
-                    {playgroundResult.stdout || '(Program exited with empty stdout)'}
-                  </pre>
-                )}
-              </div>
-            )}
+                </div>
+              ) : (
+                <pre className="p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-sm overflow-x-auto whitespace-pre-wrap border border-slate-800 min-h-[72px]">
+                  {playgroundResult.stdout || '(No output printed)'}
+                </pre>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -487,7 +643,7 @@ export const ProgrammingPracticeView: React.FC<ProgrammingPracticeViewProps> = (
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0F294A] hover:bg-[#173B6B] text-white text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
             >
               <Code2 className="w-4 h-4 text-sky-300" />
-              <span>C17 Playground</span>
+              <span>C++17 Playground</span>
             </button>
           </div>
         </div>
@@ -713,7 +869,7 @@ export const ProgrammingPracticeView: React.FC<ProgrammingPracticeViewProps> = (
               Programming Practice
             </h1>
             <p className="text-sm text-slate-600 dark:text-slate-400 max-w-2xl leading-relaxed">
-              Learn core C17 concepts step by step with flowcharts, dry runs, an independent C17 playground, and automated test evaluation across nine structured topics.
+              Learn programming concepts step by step with flowcharts, dry runs, an independent C++17 playground, and automated test evaluation across nine structured topics.
             </p>
           </div>
 
@@ -733,7 +889,7 @@ export const ProgrammingPracticeView: React.FC<ProgrammingPracticeViewProps> = (
               className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#0F294A] hover:bg-[#173B6B] text-white text-xs sm:text-sm font-bold transition-colors cursor-pointer whitespace-nowrap"
             >
               <Code2 className="w-4 h-4 text-sky-300" />
-              <span>Open C17 Playground</span>
+              <span>Open C++17 Playground</span>
             </button>
           </div>
         </div>

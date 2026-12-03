@@ -18,6 +18,12 @@ import { StudentDashboard } from './components/dashboard/StudentDashboard';
 import { PracticeTestView } from './components/practice/PracticeTestView';
 import { MockInterviewView } from './components/interview/MockInterviewView';
 import { InterviewPrepView } from './components/interview/InterviewPrepView';
+import { InterviewTopicDetailView } from './components/interview/InterviewTopicDetailView';
+import {
+  INTERVIEW_PREP_TOPICS,
+  getInterviewTopicById,
+  resolveTopicActivity,
+} from './data/interviewPrepData';
 import { ProgrammingPracticeView } from './components/coding/ProgrammingPracticeView';
 import { CompanyGuidesView } from './components/companies/CompanyGuidesView';
 import { ProfileView } from './components/profile/ProfileView';
@@ -28,6 +34,7 @@ const EMPTY_PROGRESS: StudentProgressData = {
   solvedProblemIds: [],
   interviewReports: [],
   interviewPrepCompletedIds: [],
+  interviewTopicProgress: {},
 };
 
 const EMPTY_STUDENT_PROFILE: RegisteredUser = {
@@ -63,43 +70,55 @@ function parseAppPathname(pathname: string): {
   authScreen: AuthScreen;
   route: AppRoute;
   dashboardSection: DashboardSection;
+  interviewTopicId: string | null;
 } {
   const cleanPath = pathname.replace(/\/+$/, '') || '/';
 
   if (cleanPath === '/login') {
-    return { authScreen: 'login', route: '/', dashboardSection: 'overall' };
+    return { authScreen: 'login', route: '/', dashboardSection: 'overall', interviewTopicId: null };
   }
   if (cleanPath === '/register') {
-    return { authScreen: 'register', route: '/', dashboardSection: 'overall' };
+    return { authScreen: 'register', route: '/', dashboardSection: 'overall', interviewTopicId: null };
   }
   if (cleanPath === '/aptitude') {
-    return { authScreen: 'welcome', route: '/aptitude', dashboardSection: 'overall' };
+    return { authScreen: 'welcome', route: '/aptitude', dashboardSection: 'overall', interviewTopicId: null };
   }
   if (cleanPath === '/coding') {
-    return { authScreen: 'welcome', route: '/coding', dashboardSection: 'overall' };
+    return { authScreen: 'welcome', route: '/coding', dashboardSection: 'overall', interviewTopicId: null };
   }
   if (cleanPath === '/interview-prep') {
-    return { authScreen: 'welcome', route: '/interview-prep', dashboardSection: 'overall' };
+    return { authScreen: 'welcome', route: '/interview-prep', dashboardSection: 'overall', interviewTopicId: null };
+  }
+  if (cleanPath.startsWith('/interview-prep/')) {
+    const rawSlug = cleanPath.slice('/interview-prep/'.length);
+    const decodedSlug = decodeURIComponent(rawSlug).trim();
+    const matchedTopic = getInterviewTopicById(decodedSlug);
+    return {
+      authScreen: 'welcome',
+      route: '/interview-prep',
+      dashboardSection: 'overall',
+      interviewTopicId: matchedTopic ? matchedTopic.id : null,
+    };
   }
   if (cleanPath === '/ai-interviewer') {
-    return { authScreen: 'welcome', route: '/ai-interviewer', dashboardSection: 'overall' };
+    return { authScreen: 'welcome', route: '/ai-interviewer', dashboardSection: 'overall', interviewTopicId: null };
   }
   if (cleanPath === '/companies') {
-    return { authScreen: 'welcome', route: '/companies', dashboardSection: 'overall' };
+    return { authScreen: 'welcome', route: '/companies', dashboardSection: 'overall', interviewTopicId: null };
   }
   if (cleanPath === '/profile') {
-    return { authScreen: 'welcome', route: '/profile', dashboardSection: 'overall' };
+    return { authScreen: 'welcome', route: '/profile', dashboardSection: 'overall', interviewTopicId: null };
   }
   if (cleanPath === '/settings') {
-    return { authScreen: 'welcome', route: '/settings', dashboardSection: 'overall' };
+    return { authScreen: 'welcome', route: '/settings', dashboardSection: 'overall', interviewTopicId: null };
   }
   if (cleanPath === '/dashboard' || cleanPath.startsWith('/dashboard/')) {
     const sub = cleanPath.slice('/dashboard/'.length) as DashboardSection;
     const section = VALID_DASHBOARD_SECTIONS.includes(sub) ? sub : 'overall';
-    return { authScreen: 'welcome', route: '/dashboard', dashboardSection: section };
+    return { authScreen: 'welcome', route: '/dashboard', dashboardSection: section, interviewTopicId: null };
   }
 
-  return { authScreen: 'welcome', route: '/', dashboardSection: 'overall' };
+  return { authScreen: 'welcome', route: '/', dashboardSection: 'overall', interviewTopicId: null };
 }
 
 export default function App() {
@@ -107,7 +126,12 @@ export default function App() {
     () =>
       typeof window !== 'undefined'
         ? parseAppPathname(window.location.pathname)
-        : { authScreen: 'welcome' as AuthScreen, route: '/' as AppRoute, dashboardSection: 'overall' as DashboardSection },
+        : {
+            authScreen: 'welcome' as AuthScreen,
+            route: '/' as AppRoute,
+            dashboardSection: 'overall' as DashboardSection,
+            interviewTopicId: null as string | null,
+          },
     []
   );
 
@@ -116,6 +140,9 @@ export default function App() {
   const [currentRoute, setCurrentRoute] = useState<AppRoute>(initialLocation.route);
   const [dashboardSection, setDashboardSection] = useState<DashboardSection>(
     initialLocation.dashboardSection
+  );
+  const [interviewTopicId, setInterviewTopicId] = useState<string | null>(
+    initialLocation.interviewTopicId
   );
   const [profileEditMode, setProfileEditMode] = useState(false);
 
@@ -144,6 +171,7 @@ export default function App() {
       if (authToken) {
         setCurrentRoute(parsed.route);
         setDashboardSection(parsed.dashboardSection);
+        setInterviewTopicId(parsed.interviewTopicId);
         if (parsed.route !== '/profile') {
           setProfileEditMode(false);
         }
@@ -177,6 +205,7 @@ export default function App() {
           : 'overall';
 
       setCurrentRoute(route);
+      setInterviewTopicId(null);
       setProfileEditMode(Boolean(options?.editProfile));
       if (route === '/dashboard') {
         setDashboardSection(nextSection);
@@ -197,6 +226,27 @@ export default function App() {
     },
     []
   );
+
+  const navigateToInterviewTopic = useCallback((topicId: string) => {
+    const matched = getInterviewTopicById(topicId);
+    if (!matched) {
+      navigateTo('/interview-prep');
+      return;
+    }
+
+    setCurrentRoute('/interview-prep');
+    setInterviewTopicId(matched.id);
+    setDashboardSection('overall');
+    setProfileEditMode(false);
+
+    if (typeof window !== 'undefined') {
+      const targetPath = `/interview-prep/${matched.id}`;
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState(null, '', targetPath);
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [navigateTo]);
 
   const handleSelectDashboardSection = useCallback((section: DashboardSection) => {
     setDashboardSection(section);
@@ -347,6 +397,7 @@ export default function App() {
 
     // Always redirect to the Main Homepage after login
     setCurrentRoute('/');
+    setInterviewTopicId(null);
     setDashboardSection('overall');
     setProfileEditMode(false);
     if (typeof window !== 'undefined') {
@@ -362,6 +413,7 @@ export default function App() {
     setCurrentUser(EMPTY_STUDENT_PROFILE);
     setProgress(EMPTY_PROGRESS);
     setCurrentRoute('/');
+    setInterviewTopicId(null);
     setDashboardSection('overall');
     setProfileEditMode(false);
     setRegistrationMessage(null);
@@ -522,11 +574,24 @@ export default function App() {
   const handleTogglePrepModule = async (moduleId: string) => {
     setProgress((prev) => {
       const exists = prev.interviewPrepCompletedIds.includes(moduleId);
+      const currentEntry = resolveTopicActivity(
+        moduleId,
+        prev.interviewPrepCompletedIds,
+        prev.interviewTopicProgress
+      );
       return {
         ...prev,
         interviewPrepCompletedIds: exists
           ? prev.interviewPrepCompletedIds.filter((id) => id !== moduleId)
           : [moduleId, ...prev.interviewPrepCompletedIds],
+        interviewTopicProgress: {
+          ...(prev.interviewTopicProgress || {}),
+          [moduleId]: {
+            ...currentEntry,
+            opened: true,
+            reviewed: !exists,
+          },
+        },
       };
     });
 
@@ -548,6 +613,154 @@ export default function App() {
       // Keep local update if offline
     }
   };
+
+  const handleOpenPrepTopic = useCallback(
+    async (topicId: string) => {
+      setProgress((prev) => {
+        const currentEntry = resolveTopicActivity(
+          topicId,
+          prev.interviewPrepCompletedIds,
+          prev.interviewTopicProgress
+        );
+        if (currentEntry.opened) return prev;
+        return {
+          ...prev,
+          interviewTopicProgress: {
+            ...(prev.interviewTopicProgress || {}),
+            [topicId]: {
+              ...currentEntry,
+              opened: true,
+              openedAt: new Date().toISOString(),
+            },
+          },
+        };
+      });
+
+      if (!authToken) return;
+      try {
+        const res = await fetch('/api/student/progress/interview-prep/open', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${authToken}`,
+          },
+          body: JSON.stringify({ topicId }),
+        });
+        const data = await res.json().catch(() => null);
+        if (res.ok && data?.success && data?.progress) {
+          setProgress(data.progress as StudentProgressData);
+        }
+      } catch {
+        // Keep local update if offline
+      }
+    },
+    [authToken]
+  );
+
+  const handleSavePrepPracticeAnswer = useCallback(
+    async (topicId: string, questionId: string, answerText: string) => {
+      setProgress((prev) => {
+        const currentEntry = resolveTopicActivity(
+          topicId,
+          prev.interviewPrepCompletedIds,
+          prev.interviewTopicProgress
+        );
+        const trimmed = answerText.trim();
+        const nextAnswers = { ...currentEntry.savedAnswers };
+        let nextPracticed = [...currentEntry.practicedQuestionIds];
+        if (trimmed.length > 0) {
+          nextAnswers[questionId] = answerText;
+          if (!nextPracticed.includes(questionId)) {
+            nextPracticed.push(questionId);
+          }
+        } else {
+          delete nextAnswers[questionId];
+          nextPracticed = nextPracticed.filter((id) => id !== questionId);
+        }
+        return {
+          ...prev,
+          interviewTopicProgress: {
+            ...(prev.interviewTopicProgress || {}),
+            [topicId]: {
+              ...currentEntry,
+              opened: true,
+              savedAnswers: nextAnswers,
+              practicedQuestionIds: nextPracticed,
+            },
+          },
+        };
+      });
+
+      if (!authToken) return;
+      try {
+        const res = await fetch('/api/student/progress/interview-prep/practice', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${authToken}`,
+          },
+          body: JSON.stringify({ topicId, questionId, answerText }),
+        });
+        const data = await res.json().catch(() => null);
+        if (res.ok && data?.success && data?.progress) {
+          setProgress(data.progress as StudentProgressData);
+        }
+      } catch {
+        // Keep local update if offline
+      }
+    },
+    [authToken]
+  );
+
+  const handleSavePrepQuizResult = useCallback(
+    async (topicId: string, score: number, total: number) => {
+      setProgress((prev) => {
+        const currentEntry = resolveTopicActivity(
+          topicId,
+          prev.interviewPrepCompletedIds,
+          prev.interviewTopicProgress
+        );
+        return {
+          ...prev,
+          interviewTopicProgress: {
+            ...(prev.interviewTopicProgress || {}),
+            [topicId]: {
+              ...currentEntry,
+              opened: true,
+              quizCompleted: true,
+              lastQuizScore: score,
+              bestQuizScore:
+                currentEntry.bestQuizScore === null
+                  ? score
+                  : Math.max(currentEntry.bestQuizScore, score),
+              quizTotal: total,
+              quizAttempts: (currentEntry.quizAttempts || 0) + 1,
+              lastQuizAt: new Date().toISOString(),
+            },
+          },
+        };
+      });
+
+      if (!authToken) return;
+      try {
+        const res = await fetch('/api/student/progress/interview-prep/quiz', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${authToken}`,
+          },
+          body: JSON.stringify({ topicId, score, total }),
+        });
+        const data = await res.json().catch(() => null);
+        if (res.ok && data?.success && data?.progress) {
+          setProgress(data.progress as StudentProgressData);
+        }
+      } catch {
+        // Keep local update if offline
+      }
+    },
+    [authToken]
+  );
 
   // Unauthenticated screens
   if (!authToken) {
@@ -627,14 +840,48 @@ export default function App() {
           />
         )}
 
-        {/* Interview Preparation Guides (/interview-prep) */}
-        {currentRoute === '/interview-prep' && (
-          <InterviewPrepView
-            completedModuleIds={progress.interviewPrepCompletedIds}
-            onToggleModuleCompleted={handleTogglePrepModule}
-            onNavigate={navigateTo}
-          />
-        )}
+        {/* Interview Preparation Guides (/interview-prep and /interview-prep/:topicId) */}
+        {currentRoute === '/interview-prep' && (() => {
+          const activeTopic = getInterviewTopicById(interviewTopicId);
+          if (activeTopic) {
+            const trackTopics = INTERVIEW_PREP_TOPICS.filter(
+              (t) => t.track === activeTopic.track
+            );
+            const idxInTrack = trackTopics.findIndex((t) => t.id === activeTopic.id);
+            const nextTopic =
+              idxInTrack >= 0 && idxInTrack + 1 < trackTopics.length
+                ? trackTopics[idxInTrack + 1]
+                : null;
+            return (
+              <InterviewTopicDetailView
+                topic={activeTopic}
+                activity={resolveTopicActivity(
+                  activeTopic.id,
+                  progress.interviewPrepCompletedIds,
+                  progress.interviewTopicProgress
+                )}
+                nextTopic={nextTopic}
+                onBackToPrep={() => navigateTo('/interview-prep')}
+                onSelectTopic={navigateToInterviewTopic}
+                onNavigate={navigateTo}
+                onTopicOpened={handleOpenPrepTopic}
+                onToggleReviewed={handleTogglePrepModule}
+                onSavePracticeAnswer={handleSavePrepPracticeAnswer}
+                onSaveQuizResult={handleSavePrepQuizResult}
+              />
+            );
+          }
+
+          return (
+            <InterviewPrepView
+              completedModuleIds={progress.interviewPrepCompletedIds}
+              topicProgressMap={progress.interviewTopicProgress}
+              onToggleModuleCompleted={handleTogglePrepModule}
+              onOpenTopic={navigateToInterviewTopic}
+              onNavigate={navigateTo}
+            />
+          );
+        })()}
 
         {/* Meet Your AI Interviewer (/ai-interviewer) */}
         {currentRoute === '/ai-interviewer' && (

@@ -11,7 +11,12 @@ import {
   READY_C_PROBLEMS,
   getCQuestionStats,
 } from '../../data/cProblemsDataset';
-import { INTERVIEW_PREP_MODULES, COMPANY_GUIDES } from '../../data/companyGuidesData';
+import { COMPANY_GUIDES } from '../../data/companyGuidesData';
+import {
+  INTERVIEW_PREP_TOPICS,
+  INTERVIEW_TRACKS,
+  computeInterviewPrepSummary,
+} from '../../data/interviewPrepData';
 import { PerformanceAreaChart } from '../charts/PerformanceAreaChart';
 import { ReadinessRadarChart } from '../charts/ReadinessRadarChart';
 import {
@@ -64,25 +69,32 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   const targetCompanies = Array.isArray(user.targetCompanies) ? user.targetCompanies : [];
   const skills = Array.isArray(user.skills) ? user.skills : [];
 
+  const prepSummary = computeInterviewPrepSummary(
+    interviewPrepCompletedIds,
+    progress.interviewTopicProgress
+  );
+
   const totalActivities =
     aptitudeAttempts.length +
     solvedProblemIds.length +
     interviewReports.length +
-    interviewPrepCompletedIds.length;
+    prepSummary.reviewedTopics +
+    prepSummary.practicedQuestions +
+    prepSummary.quizzesCompleted;
 
-  const hasAnyActivity = totalActivities > 0;
+  const hasAnyActivity = totalActivities > 0 || prepSummary.openedTopics > 0;
 
   // Compute honest overall progress percentage strictly from real activity milestones
   // Weights (25% each across 4 real pillars):
   // - Aptitude: up to 5 tests -> 25%
   // - Coding: up to 10 solved problems -> 25%
-  // - Interview Prep: completed / total modules -> 25%
+  // - Interview Prep: reviewed topics / total 33 topics -> 25%
   // - AI Mock Interview: up to 2 interviews -> 25%
   const aptitudeProgress = Math.min(25, Math.round((aptitudeAttempts.length / 5) * 25));
   const codingProgress = Math.min(25, Math.round((solvedProblemIds.length / 10) * 25));
   const prepProgress =
-    INTERVIEW_PREP_MODULES.length > 0
-      ? Math.round((interviewPrepCompletedIds.length / INTERVIEW_PREP_MODULES.length) * 25)
+    prepSummary.totalTopics > 0
+      ? Math.round((prepSummary.reviewedTopics / prepSummary.totalTopics) * 25)
       : 0;
   const interviewProgress = Math.min(25, Math.round((interviewReports.length / 2) * 25));
   const overallProgressPercent = hasAnyActivity
@@ -143,10 +155,8 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
     {
       subject: 'Interview Prep',
       student:
-        INTERVIEW_PREP_MODULES.length > 0
-          ? Math.round(
-              (interviewPrepCompletedIds.length / INTERVIEW_PREP_MODULES.length) * 100
-            )
+        prepSummary.totalTopics > 0
+          ? Math.round((prepSummary.reviewedTopics / prepSummary.totalTopics) * 100)
           : 0,
       benchmark: 75,
     },
@@ -195,7 +205,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
       id: 'interview-prep',
       label: 'Interview Preparation Journey',
       icon: <MessageSquare className="w-4 h-4" />,
-      countLabel: `${interviewPrepCompletedIds.length}/${INTERVIEW_PREP_MODULES.length}`,
+      countLabel: `${prepSummary.reviewedTopics}/${prepSummary.totalTopics}`,
     },
     {
       id: 'interview-history',
@@ -692,7 +702,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                     Interview Preparation Journey
                   </h2>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    HR, technical, project, and resume preparation guides you have reviewed.
+                    Real progress across HR, Technical, Project, and Resume interview topics, saved practice answers, and topic quizzes.
                   </p>
                 </div>
                 <button
@@ -704,29 +714,61 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 </button>
               </div>
 
-              {interviewPrepCompletedIds.length === 0 ? (
+              {/* 4-Category Real Breakdown */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                {INTERVIEW_TRACKS.map((trackMeta) => {
+                  const tStat = prepSummary.byTrack[trackMeta.id];
+                  return (
+                    <div
+                      key={trackMeta.id}
+                      className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-bold text-[#0F294A] dark:text-white">
+                          {trackMeta.label}
+                        </span>
+                        <span className="font-mono font-bold tabular-nums text-[#1D4ED8] dark:text-sky-400">
+                          {tStat.reviewedTopics}/{tStat.totalTopics} reviewed
+                        </span>
+                      </div>
+                      <div className="text-[11px] font-mono tabular-nums text-slate-600 dark:text-slate-400">
+                        {tStat.openedTopics} opened · {tStat.savedAnswersCount} saved answers ·{' '}
+                        {tStat.quizzesCompleted} quizzes
+                        {tStat.averageQuizPercent !== null
+                          ? ` (${tStat.averageQuizPercent}% avg)`
+                          : ''}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {prepSummary.openedTopics === 0 &&
+              prepSummary.reviewedTopics === 0 &&
+              prepSummary.practicedQuestions === 0 &&
+              prepSummary.quizzesCompleted === 0 ? (
                 renderEmptyState(
                   'Start Interview Preparation',
                   '/interview-prep',
-                  'Mark HR, technical, project, or resume guides as reviewed to record your progress here.'
+                  'Open HR, technical, project, or resume topics to read guides, practice answers, take quizzes, and mark topics reviewed.'
                 )
               ) : (
                 <div className="space-y-2.5">
-                  {INTERVIEW_PREP_MODULES.filter((m) =>
-                    interviewPrepCompletedIds.includes(m.id)
-                  ).map((mod) => (
+                  {INTERVIEW_PREP_TOPICS.filter((topic) =>
+                    interviewPrepCompletedIds.includes(topic.id)
+                  ).map((topic) => (
                     <div
-                      key={mod.id}
+                      key={topic.id}
                       className="p-4 rounded-xl border border-blue-100 dark:border-slate-800 bg-blue-50/40 dark:bg-slate-800/40 flex items-center justify-between gap-4"
                     >
                       <div className="flex items-center gap-3">
                         <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                         <div>
                           <div className="text-sm font-bold text-[#0F294A] dark:text-white">
-                            {mod.title}
+                            {topic.title}
                           </div>
                           <div className="text-xs text-slate-500 mt-0.5">
-                            {mod.track} Track · {mod.duration}
+                            {topic.track} Interviews · {topic.estimatedTime}
                           </div>
                         </div>
                       </div>

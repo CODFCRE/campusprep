@@ -41,11 +41,10 @@ export const C_QUESTIONS_DECISION_MAKING: CQuestionRecord[] = [
     ],
     c17Solution: `#include <stdio.h>
 
-int main(void) {
+int main() {
     int n;
-    if (scanf("%d", &n) != 1) {
-        return 0;
-    }
+    printf("Enter a number: ");
+    scanf("%d", &n);
     if (n > 0) {
         printf("Positive\\n");
     } else {
@@ -123,11 +122,10 @@ int main(void) {
     ],
     c17Solution: `#include <stdio.h>
 
-int main(void) {
+int main() {
     int n;
-    if (scanf("%d", &n) != 1) {
-        return 0;
-    }
+    printf("Enter a number: ");
+    scanf("%d", &n);
     if (n % 5 == 0) {
         printf("Divisible by 5\\n");
     } else {
@@ -206,11 +204,10 @@ int main(void) {
     ],
     c17Solution: `#include <stdio.h>
 
-int main(void) {
+int main() {
     int marks;
-    if (scanf("%d", &marks) != 1) {
-        return 0;
-    }
+    printf("Enter marks: ");
+    scanf("%d", &marks);
     if (marks >= 40) {
         printf("Pass\\n");
     }
@@ -286,11 +283,10 @@ int main(void) {
     ],
     c17Solution: `#include <stdio.h>
 
-int main(void) {
+int main() {
     int n;
-    if (scanf("%d", &n) != 1) {
-        return 0;
-    }
+    printf("Enter a number: ");
+    scanf("%d", &n);
     if (n % 2 == 0) {
         printf("Even\\n");
     } else {
@@ -368,11 +364,10 @@ int main(void) {
     ],
     c17Solution: `#include <stdio.h>
 
-int main(void) {
+int main() {
     int n;
-    if (scanf("%d", &n) != 1) {
-        return 0;
-    }
+    printf("Enter a number: ");
+    scanf("%d", &n);
     if (n > 0) {
         printf("Positive\\n");
     } else if (n < 0) {
@@ -454,11 +449,12 @@ int main(void) {
     ],
     c17Solution: `#include <stdio.h>
 
-int main(void) {
+int main() {
     int a, b;
-    if (scanf("%d %d", &a, &b) != 2) {
-        return 0;
-    }
+    printf("Enter first number: ");
+    scanf("%d", &a);
+    printf("Enter second number: ");
+    scanf("%d", &b);
     if (a > b) {
         printf("Greater = %d\\n", a);
     } else if (b > a) {
@@ -536,11 +532,10 @@ int main(void) {
     ],
     c17Solution: `#include <stdio.h>
 
-int main(void) {
+int main() {
     int age;
-    if (scanf("%d", &age) != 1) {
-        return 0;
-    }
+    printf("Enter age: ");
+    scanf("%d", &age);
     if (age >= 18) {
         printf("Eligible to vote\\n");
     } else {
@@ -616,11 +611,10 @@ int main(void) {
     ],
     c17Solution: `#include <stdio.h>
 
-int main(void) {
+int main() {
     int marks;
-    if (scanf("%d", &marks) != 1) {
-        return 0;
-    }
+    printf("Enter marks: ");
+    scanf("%d", &marks);
     if (marks >= 40) {
         printf("Passed\\n");
     } else {
@@ -698,11 +692,10 @@ int main(void) {
     ],
     c17Solution: `#include <stdio.h>
 
-int main(void) {
+int main() {
     int year;
-    if (scanf("%d", &year) != 1) {
-        return 0;
-    }
+    printf("Enter a year: ");
+    scanf("%d", &year);
     if ((year % 400 == 0) || (year % 4 == 0 && year % 100 != 0)) {
         printf("Leap year\\n");
     } else {
@@ -793,11 +786,14 @@ int main(void) {
     ],
     c17Solution: `#include <stdio.h>
 
-int main(void) {
+int main() {
     int a, b, c;
-    if (scanf("%d %d %d", &a, &b, &c) != 3) {
-        return 0;
-    }
+    printf("Enter first number: ");
+    scanf("%d", &a);
+    printf("Enter second number: ");
+    scanf("%d", &b);
+    printf("Enter third number: ");
+    scanf("%d", &c);
     if (a >= b) {
         if (a >= c) {
             printf("Largest = %d\\n", a);
@@ -880,11 +876,14 @@ int main(void) {
     ],
     c17Solution: `#include <stdio.h>
 
-int main(void) {
+int main() {
     int a, b, c;
-    if (scanf("%d %d %d", &a, &b, &c) != 3) {
-        return 0;
-    }
+    printf("Enter first number: ");
+    scanf("%d", &a);
+    printf("Enter second number: ");
+    scanf("%d", &b);
+    printf("Enter third number: ");
+    scanf("%d", &c);
     if (a <= b) {
         if (a <= c) {
             printf("Smallest = %d\\n", a);
@@ -967,11 +966,14 @@ int main(void) {
     ],
     c17Solution: `#include <stdio.h>
 
-int main(void) {
+int main() {
     int a, b, c;
-    if (scanf("%d %d %d", &a, &b, &c) != 3) {
-        return 0;
-    }
+    printf("Enter first number: ");
+    scanf("%d", &a);
+    printf("Enter second number: ");
+    scanf("%d", &b);
+    printf("Enter third number: ");
+    scanf("%d", &c);
     if (a == b && b == c) {
         printf("All are equal, Largest = %d\\n", a);
     } else if (a >= b) {
@@ -1059,11 +1061,14 @@ int main(void) {
     ],
     c17Solution: `#include <stdio.h>
 
-int main(void) {
+int main() {
     int m1, m2, m3;
-    if (scanf("%d %d %d", &m1, &m2, &m3) != 3) {
-        return 0;
-    }
+    printf("Enter marks of first subject: ");
+    scanf("%d", &m1);
+    printf("Enter marks of second subject: ");
+    scanf("%d", &m2);
+    printf("Enter marks of third subject: ");
+    scanf("%d", &m3);
     if (m1 >= 40) {
         if (m2 >= 40) {
             if (m3 >= 40) {
@@ -1154,13 +1159,17 @@ int main(void) {
     ],
     c17Solution: `#include <stdio.h>
 
-int main(void) {
+int main() {
     int m1, m2, m3;
-    if (scanf("%d %d %d", &m1, &m2, &m3) != 3) {
-        return 0;
-    }
+    double avg;
+    printf("Enter marks of first subject: ");
+    scanf("%d", &m1);
+    printf("Enter marks of second subject: ");
+    scanf("%d", &m2);
+    printf("Enter marks of third subject: ");
+    scanf("%d", &m3);
     if (m1 >= 40 && m2 >= 40 && m3 >= 40) {
-        double avg = (m1 + m2 + m3) / 3.0;
+        avg = (m1 + m2 + m3) / 3.0;
         if (avg >= 60.0) {
             printf("Passed with First Division (Average >= 60)\\n");
         } else {
@@ -1243,11 +1252,10 @@ int main(void) {
     ],
     c17Solution: `#include <stdio.h>
 
-int main(void) {
+int main() {
     int age;
-    if (scanf("%d", &age) != 1) {
-        return 0;
-    }
+    printf("Enter age: ");
+    scanf("%d", &age);
     if (age >= 18) {
         if (age >= 30) {
             printf("Adult (30 or above)\\n");
@@ -1329,11 +1337,10 @@ int main(void) {
     ],
     c17Solution: `#include <stdio.h>
 
-int main(void) {
+int main() {
     int n;
-    if (scanf("%d", &n) != 1) {
-        return 0;
-    }
+    printf("Enter a number: ");
+    scanf("%d", &n);
     if (n > 0) {
         if (n % 2 == 0) {
             printf("Positive and Even\\n");
@@ -1417,11 +1424,14 @@ int main(void) {
     ],
     c17Solution: `#include <stdio.h>
 
-int main(void) {
+int main() {
     int a, b, c;
-    if (scanf("%d %d %d", &a, &b, &c) != 3) {
-        return 0;
-    }
+    printf("Enter first number: ");
+    scanf("%d", &a);
+    printf("Enter second number: ");
+    scanf("%d", &b);
+    printf("Enter third number: ");
+    scanf("%d", &c);
     if (a == b) {
         if (b == c) {
             printf("All equal\\n");
@@ -1509,11 +1519,10 @@ int main(void) {
     ],
     c17Solution: `#include <stdio.h>
 
-int main(void) {
+int main() {
     int marks;
-    if (scanf("%d", &marks) != 1) {
-        return 0;
-    }
+    printf("Enter marks: ");
+    scanf("%d", &marks);
     if (marks >= 40) {
         if (marks >= 60) {
             printf("Passed with First Division (60 or above)\\n");
@@ -1598,20 +1607,35 @@ int main(void) {
     ],
     c17Solution: `#include <stdio.h>
 
-int main(void) {
+int main() {
     int day;
-    if (scanf("%d", &day) != 1) {
-        return 0;
-    }
+    printf("Enter day number: ");
+    scanf("%d", &day);
     switch (day) {
-        case 1: printf("Monday\\n"); break;
-        case 2: printf("Tuesday\\n"); break;
-        case 3: printf("Wednesday\\n"); break;
-        case 4: printf("Thursday\\n"); break;
-        case 5: printf("Friday\\n"); break;
-        case 6: printf("Saturday\\n"); break;
-        case 7: printf("Sunday\\n"); break;
-        default: printf("Invalid day\\n"); break;
+        case 1:
+            printf("Monday\\n");
+            break;
+        case 2:
+            printf("Tuesday\\n");
+            break;
+        case 3:
+            printf("Wednesday\\n");
+            break;
+        case 4:
+            printf("Thursday\\n");
+            break;
+        case 5:
+            printf("Friday\\n");
+            break;
+        case 6:
+            printf("Saturday\\n");
+            break;
+        case 7:
+            printf("Sunday\\n");
+            break;
+        default:
+            printf("Invalid day\\n");
+            break;
     }
     return 0;
 }`,
@@ -1681,25 +1705,50 @@ int main(void) {
     ],
     c17Solution: `#include <stdio.h>
 
-int main(void) {
+int main() {
     int month;
-    if (scanf("%d", &month) != 1) {
-        return 0;
-    }
+    printf("Enter month number: ");
+    scanf("%d", &month);
     switch (month) {
-        case 1: printf("January\\n"); break;
-        case 2: printf("February\\n"); break;
-        case 3: printf("March\\n"); break;
-        case 4: printf("April\\n"); break;
-        case 5: printf("May\\n"); break;
-        case 6: printf("June\\n"); break;
-        case 7: printf("July\\n"); break;
-        case 8: printf("August\\n"); break;
-        case 9: printf("September\\n"); break;
-        case 10: printf("October\\n"); break;
-        case 11: printf("November\\n"); break;
-        case 12: printf("December\\n"); break;
-        default: printf("Invalid month\\n"); break;
+        case 1:
+            printf("January\\n");
+            break;
+        case 2:
+            printf("February\\n");
+            break;
+        case 3:
+            printf("March\\n");
+            break;
+        case 4:
+            printf("April\\n");
+            break;
+        case 5:
+            printf("May\\n");
+            break;
+        case 6:
+            printf("June\\n");
+            break;
+        case 7:
+            printf("July\\n");
+            break;
+        case 8:
+            printf("August\\n");
+            break;
+        case 9:
+            printf("September\\n");
+            break;
+        case 10:
+            printf("October\\n");
+            break;
+        case 11:
+            printf("November\\n");
+            break;
+        case 12:
+            printf("December\\n");
+            break;
+        default:
+            printf("Invalid month\\n");
+            break;
     }
     return 0;
 }`,
@@ -1769,12 +1818,15 @@ int main(void) {
     ],
     c17Solution: `#include <stdio.h>
 
-int main(void) {
+int main() {
     double a, b;
     char op;
-    if (scanf("%lf %c %lf", &a, &op, &b) != 3) {
-        return 0;
-    }
+    printf("Enter first number: ");
+    scanf("%lf", &a);
+    printf("Enter operator (+, -, *, /): ");
+    scanf(" %c", &op);
+    printf("Enter second number: ");
+    scanf("%lf", &b);
     switch (op) {
         case '+':
             printf("Result = %.2f\\n", a + b);
@@ -1868,18 +1920,25 @@ int main(void) {
     ],
     c17Solution: `#include <stdio.h>
 
-int main(void) {
+int main() {
     char ch;
-    if (scanf(" %c", &ch) != 1) {
-        return 0;
-    }
+    printf("Enter a character: ");
+    scanf(" %c", &ch);
     if (!((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z'))) {
         printf("Not an alphabet\\n");
         return 0;
     }
     switch (ch) {
-        case 'a': case 'e': case 'i': case 'o': case 'u':
-        case 'A': case 'E': case 'I': case 'O': case 'U':
+        case 'a':
+        case 'e':
+        case 'i':
+        case 'o':
+        case 'u':
+        case 'A':
+        case 'E':
+        case 'I':
+        case 'O':
+        case 'U':
             printf("Vowel\\n");
             break;
         default:
@@ -1958,11 +2017,10 @@ int main(void) {
     ],
     c17Solution: `#include <stdio.h>
 
-int main(void) {
+int main() {
     char signal;
-    if (scanf(" %c", &signal) != 1) {
-        return 0;
-    }
+    printf("Enter traffic signal (R, Y, G): ");
+    scanf(" %c", &signal);
     switch (signal) {
         case 'R':
         case 'r':
@@ -2057,25 +2115,28 @@ int main(void) {
     ],
     c17Solution: `#include <stdio.h>
 
-int main(void) {
+int main() {
     int choice, n;
-    if (scanf("%d", &choice) != 1) {
-        return 0;
-    }
+    printf("Enter choice: ");
+    scanf("%d", &choice);
     switch (choice) {
         case 1:
-            if (scanf("%d", &n) == 1) {
-                printf("Square = %d\\n", n * n);
-            }
+            printf("Enter a number: ");
+            scanf("%d", &n);
+            printf("Square = %d\\n", n * n);
             break;
         case 2:
-            if (scanf("%d", &n) == 1) {
-                printf("Cube = %d\\n", n * n * n);
-            }
+            printf("Enter a number: ");
+            scanf("%d", &n);
+            printf("Cube = %d\\n", n * n * n);
             break;
         case 3:
-            if (scanf("%d", &n) == 1) {
-                printf("%s\\n", (n % 2 == 0) ? "Even" : "Odd");
+            printf("Enter a number: ");
+            scanf("%d", &n);
+            if (n % 2 == 0) {
+                printf("Even\\n");
+            } else {
+                printf("Odd\\n");
             }
             break;
         case 4:
@@ -2163,18 +2224,23 @@ int main(void) {
     ],
     c17Solution: `#include <stdio.h>
 
-int main(void) {
+int main() {
     int choice = 0;
     int m1 = 0, m2 = 0, m3 = 0;
     int hasMarks = 0;
 
+    printf("Enter choice: ");
     while (scanf("%d", &choice) == 1) {
         switch (choice) {
             case 1:
-                if (scanf("%d %d %d", &m1, &m2, &m3) == 3) {
-                    hasMarks = 1;
-                    printf("Marks recorded\\n");
-                }
+                printf("Enter marks of first subject: ");
+                scanf("%d", &m1);
+                printf("Enter marks of second subject: ");
+                scanf("%d", &m2);
+                printf("Enter marks of third subject: ");
+                scanf("%d", &m3);
+                hasMarks = 1;
+                printf("Marks recorded\\n");
                 break;
             case 2:
                 if (!hasMarks) {
@@ -2197,6 +2263,7 @@ int main(void) {
                 printf("Invalid option\\n");
                 break;
         }
+        printf("Enter choice: ");
     }
     return 0;
 }`,
@@ -2260,36 +2327,37 @@ int main(void) {
     ],
     c17Solution: `#include <stdio.h>
 
-int main(void) {
+int main() {
     double balance = 1000.0;
     double amount;
     int choice;
 
+    printf("Enter choice: ");
     while (scanf("%d", &choice) == 1) {
         switch (choice) {
             case 1:
                 printf("Balance = %.2f\\n", balance);
                 break;
             case 2:
-                if (scanf("%lf", &amount) == 1) {
-                    if (amount > 0) {
-                        balance += amount;
-                        printf("Deposited %.2f, Balance = %.2f\\n", amount, balance);
-                    } else {
-                        printf("Invalid deposit amount\\n");
-                    }
+                printf("Enter deposit amount: ");
+                scanf("%lf", &amount);
+                if (amount > 0) {
+                    balance += amount;
+                    printf("Deposited %.2f, Balance = %.2f\\n", amount, balance);
+                } else {
+                    printf("Invalid deposit amount\\n");
                 }
                 break;
             case 3:
-                if (scanf("%lf", &amount) == 1) {
-                    if (amount <= 0) {
-                        printf("Invalid withdrawal amount\\n");
-                    } else if (amount > balance) {
-                        printf("Insufficient balance\\n");
-                    } else {
-                        balance -= amount;
-                        printf("Withdrawn %.2f, Balance = %.2f\\n", amount, balance);
-                    }
+                printf("Enter withdrawal amount: ");
+                scanf("%lf", &amount);
+                if (amount <= 0) {
+                    printf("Invalid withdrawal amount\\n");
+                } else if (amount > balance) {
+                    printf("Insufficient balance\\n");
+                } else {
+                    balance -= amount;
+                    printf("Withdrawn %.2f, Balance = %.2f\\n", amount, balance);
                 }
                 break;
             case 4:
@@ -2299,6 +2367,7 @@ int main(void) {
                 printf("Invalid choice\\n");
                 break;
         }
+        printf("Enter choice: ");
     }
     return 0;
 }`,

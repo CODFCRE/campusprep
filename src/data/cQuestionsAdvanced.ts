@@ -41,7 +41,7 @@ export const C_QUESTIONS_ADVANCED: CQuestionRecord[] = [
     ],
     c17Solution: `#include <stdio.h>
 
-int main(void) {
+int main() {
     for (int i = 1; i <= 5; i++) {
         for (int j = 1; j <= i; j++) {
             printf("*");
@@ -97,7 +97,7 @@ int main(void) {
     ],
     c17Solution: `#include <stdio.h>
 
-int main(void) {
+int main() {
     for (int i = 5; i >= 1; i--) {
         for (int j = 1; j <= i; j++) {
             printf("*");
@@ -153,7 +153,7 @@ int main(void) {
     ],
     c17Solution: `#include <stdio.h>
 
-int main(void) {
+int main() {
     for (int i = 1; i <= 5; i++) {
         for (int j = 1; j <= i; j++) {
             printf("%d", j);
@@ -209,7 +209,7 @@ int main(void) {
     ],
     c17Solution: `#include <stdio.h>
 
-int main(void) {
+int main() {
     for (int i = 1; i <= 5; i++) {
         for (int j = 1; j <= i; j++) {
             printf("%d", i);
@@ -265,7 +265,7 @@ int main(void) {
     ],
     c17Solution: `#include <stdio.h>
 
-int main(void) {
+int main() {
     for (int i = 1; i <= 5; i++) {
         for (int j = 1; j <= 5; j++) {
             printf("%d", j);
@@ -322,8 +322,9 @@ int main(void) {
     ],
     c17Solution: `#include <stdio.h>
 
-int main(void) {
+int main() {
     int n;
+    printf("Enter square size: ");
     if (scanf("%d", &n) != 1) {
         return 0;
     }
@@ -390,8 +391,9 @@ int main(void) {
     ],
     c17Solution: `#include <stdio.h>
 
-int main(void) {
+int main() {
     int n;
+    printf("Enter number of rows: ");
     if (scanf("%d", &n) != 1) {
         return 0;
     }
@@ -461,8 +463,9 @@ int main(void) {
     ],
     c17Solution: `#include <stdio.h>
 
-int main(void) {
+int main() {
     int n;
+    printf("Enter number of rows: ");
     if (scanf("%d", &n) != 1) {
         return 0;
     }
@@ -533,7 +536,7 @@ int main(void) {
     ],
     c17Solution: `#include <stdio.h>
 
-int main(void) {
+int main() {
     int rows = 5;
     for (int i = 1; i <= rows; i++) {
         for (int s = 1; s <= rows - i; s++) {
@@ -597,7 +600,7 @@ int main(void) {
     ],
     c17Solution: `#include <stdio.h>
 
-int main(void) {
+int main() {
     for (int i = 1; i <= 10; i++) {
         for (int j = 1; j <= 10; j++) {
             if (j > 1) {
@@ -663,8 +666,9 @@ int main(void) {
     ],
     c17Solution: `#include <stdio.h>
 
-int main(void) {
+int main() {
     int n, first = 1;
+    printf("Enter upper limit: ");
     if (scanf("%d", &n) != 1) {
         return 0;
     }
@@ -742,8 +746,9 @@ int main(void) {
     ],
     c17Solution: `#include <stdio.h>
 
-int main(void) {
+int main() {
     int n;
+    printf("Enter upper limit: ");
     if (scanf("%d", &n) != 1) {
         return 0;
     }
@@ -812,7 +817,7 @@ int main(void) {
     ],
     c17Solution: `#include <stdio.h>
 
-int main(void) {
+int main() {
     for (int i = 5; i >= 1; i--) {
         for (int j = 1; j <= i; j++) {
             if (j > 1) {
@@ -871,8 +876,9 @@ int main(void) {
     ],
     c17Solution: `#include <stdio.h>
 
-int main(void) {
+int main() {
     int rows;
+    printf("Enter number of rows: ");
     if (scanf("%d", &rows) != 1) {
         return 0;
     }
@@ -950,8 +956,9 @@ int main(void) {
     ],
     c17Solution: `#include <stdio.h>
 
-int main(void) {
+int main() {
     int n, first = 1;
+    printf("Enter upper limit: ");
     if (scanf("%d", &n) != 1) {
         return 0;
     }
@@ -1041,9 +1048,14 @@ int main(void) {
     ],
     c17Solution: `#include <stdio.h>
 
-int main(void) {
+int main() {
     int low, high, first = 1;
-    if (scanf("%d %d", &low, &high) != 2) {
+    printf("Enter lower bound: ");
+    if (scanf("%d", &low) != 1) {
+        return 0;
+    }
+    printf("Enter upper bound: ");
+    if (scanf("%d", &high) != 1) {
         return 0;
     }
     if (low > high) {
@@ -1138,9 +1150,14 @@ int main(void) {
     c17Solution: `#include <stdio.h>
 #include <math.h>
 
-int main(void) {
+int main() {
     double x, p;
-    if (scanf("%lf %lf", &x, &p) != 2) {
+    printf("Enter base number: ");
+    if (scanf("%lf", &x) != 1) {
+        return 0;
+    }
+    printf("Enter exponent: ");
+    if (scanf("%lf", &p) != 1) {
         return 0;
     }
     if (x < 0) {
@@ -1207,41 +1224,69 @@ int main(void) {
     ],
     c17Solution: `#include <stdio.h>
 
-double add(double a, double b) { return a + b; }
-double subtract(double a, double b) { return a - b; }
-double multiply(double a, double b) { return a * b; }
-double divide(double a, double b) { return a / b; }
+double add(double a, double b) {
+    return a + b;
+}
 
-int main(void) {
+double subtract(double a, double b) {
+    return a - b;
+}
+
+double multiply(double a, double b) {
+    return a * b;
+}
+
+double divide(double a, double b) {
+    return a / b;
+}
+
+int main() {
     int choice = 5;
     double a, b;
 
     do {
+        printf("Enter choice: ");
         if (scanf("%d", &choice) != 1) {
             break;
         }
         switch (choice) {
             case 1:
-                if (scanf("%lf %lf", &a, &b) == 2) {
-                    printf("Result = %.2f\\n", add(a, b));
+                printf("Enter first number: ");
+                if (scanf("%lf", &a) == 1) {
+                    printf("Enter second number: ");
+                    if (scanf("%lf", &b) == 1) {
+                        printf("Result = %.2f\\n", add(a, b));
+                    }
                 }
                 break;
             case 2:
-                if (scanf("%lf %lf", &a, &b) == 2) {
-                    printf("Result = %.2f\\n", subtract(a, b));
+                printf("Enter first number: ");
+                if (scanf("%lf", &a) == 1) {
+                    printf("Enter second number: ");
+                    if (scanf("%lf", &b) == 1) {
+                        printf("Result = %.2f\\n", subtract(a, b));
+                    }
                 }
                 break;
             case 3:
-                if (scanf("%lf %lf", &a, &b) == 2) {
-                    printf("Result = %.2f\\n", multiply(a, b));
+                printf("Enter first number: ");
+                if (scanf("%lf", &a) == 1) {
+                    printf("Enter second number: ");
+                    if (scanf("%lf", &b) == 1) {
+                        printf("Result = %.2f\\n", multiply(a, b));
+                    }
                 }
                 break;
             case 4:
-                if (scanf("%lf %lf", &a, &b) == 2) {
-                    if (b == 0) {
-                        printf("Cannot divide by zero\\n");
-                    } else {
-                        printf("Result = %.2f\\n", divide(a, b));
+                printf("Enter first number: ");
+                if (scanf("%lf", &a) == 1) {
+                    printf("Enter second number: ");
+                    if (scanf("%lf", &b) == 1) {
+                        if (b == 0) {
+                            printf("Cannot divide by zero\\n");
+                        } else {
+                            printf("Result = %.2f\\n", divide(a, b));
+                        }
                     }
                 }
                 break;
@@ -1321,9 +1366,18 @@ int maxOfThree(int a, int b, int c) {
     return max;
 }
 
-int main(void) {
+int main() {
     int a, b, c;
-    if (scanf("%d %d %d", &a, &b, &c) != 3) {
+    printf("Enter first integer: ");
+    if (scanf("%d", &a) != 1) {
+        return 0;
+    }
+    printf("Enter second integer: ");
+    if (scanf("%d", &b) != 1) {
+        return 0;
+    }
+    printf("Enter third integer: ");
+    if (scanf("%d", &c) != 1) {
         return 0;
     }
     printf("Maximum = %d\\n", maxOfThree(a, b, c));
@@ -1386,8 +1440,9 @@ int isEven(int n) {
     return n % 2 == 0;
 }
 
-int main(void) {
+int main() {
     int n;
+    printf("Enter an integer: ");
     if (scanf("%d", &n) != 1) {
         return 0;
     }
@@ -1463,8 +1518,9 @@ unsigned long long factorial(int n) {
     return f;
 }
 
-int main(void) {
+int main() {
     int n;
+    printf("Enter a number: ");
     if (scanf("%d", &n) != 1) {
         return 0;
     }
@@ -1538,12 +1594,17 @@ int isPrime(int n) {
     return 1;
 }
 
-int main(void) {
+int main() {
     int n;
+    printf("Enter a number: ");
     if (scanf("%d", &n) != 1) {
         return 0;
     }
-    printf("%s\\n", isPrime(n) ? "Prime" : "Not prime");
+    if (isPrime(n)) {
+        printf("Prime\\n");
+    } else {
+        printf("Not prime\\n");
+    }
     return 0;
 }`,
     solutionExplanation:
@@ -1611,8 +1672,9 @@ int sumOfDigits(long long n) {
     return sum;
 }
 
-int main(void) {
+int main() {
     long long n;
+    printf("Enter an integer: ");
     if (scanf("%lld", &n) != 1) {
         return 0;
     }
@@ -1689,9 +1751,26 @@ double triangleArea(double base, double height) {
     return 0.5 * base * height;
 }
 
-int main(void) {
+int main() {
     double r, l, w, b, h;
-    if (scanf("%lf %lf %lf %lf %lf", &r, &l, &w, &b, &h) != 5) {
+    printf("Enter radius of circle: ");
+    if (scanf("%lf", &r) != 1) {
+        return 0;
+    }
+    printf("Enter length of rectangle: ");
+    if (scanf("%lf", &l) != 1) {
+        return 0;
+    }
+    printf("Enter width of rectangle: ");
+    if (scanf("%lf", &w) != 1) {
+        return 0;
+    }
+    printf("Enter base of triangle: ");
+    if (scanf("%lf", &b) != 1) {
+        return 0;
+    }
+    printf("Enter height of triangle: ");
+    if (scanf("%lf", &h) != 1) {
         return 0;
     }
     printf("Circle Area = %.2f\\n", circleArea(r));
@@ -1768,8 +1847,9 @@ unsigned long long factorial(int n) {
     return (unsigned long long)n * factorial(n - 1);
 }
 
-int main(void) {
+int main() {
     int n;
+    printf("Enter a number: ");
     if (scanf("%d", &n) != 1) {
         return 0;
     }
@@ -1845,8 +1925,9 @@ long long fib(int n) {
     return fib(n - 1) + fib(n - 2);
 }
 
-int main(void) {
+int main() {
     int n;
+    printf("Enter term index: ");
     if (scanf("%d", &n) != 1) {
         return 0;
     }
@@ -1922,8 +2003,9 @@ long long sumNatural(int n) {
     return (long long)n + sumNatural(n - 1);
 }
 
-int main(void) {
+int main() {
     int n;
+    printf("Enter a positive integer: ");
     if (scanf("%d", &n) != 1) {
         return 0;
     }
@@ -1996,10 +2078,15 @@ double power(double x, int n) {
     return x * power(x, n - 1);
 }
 
-int main(void) {
+int main() {
     double x;
     int n;
-    if (scanf("%lf %d", &x, &n) != 2) {
+    printf("Enter base: ");
+    if (scanf("%lf", &x) != 1) {
+        return 0;
+    }
+    printf("Enter exponent: ");
+    if (scanf("%d", &n) != 1) {
         return 0;
     }
     printf("Power = %.2f\\n", power(x, n));
@@ -2071,8 +2158,9 @@ int sumDigits(long long n) {
     return (int)(n % 10) + sumDigits(n / 10);
 }
 
-int main(void) {
+int main() {
     long long n;
+    printf("Enter an integer: ");
     if (scanf("%lld", &n) != 1) {
         return 0;
     }
@@ -2140,13 +2228,18 @@ long long reverseHelper(long long n, long long acc) {
     return reverseHelper(n / 10, acc * 10 + (n % 10));
 }
 
-int main(void) {
-    long long n;
+int main() {
+    long long n, mag, rev;
+    printf("Enter an integer: ");
     if (scanf("%lld", &n) != 1) {
         return 0;
     }
-    long long mag = n < 0 ? -n : n;
-    long long rev = reverseHelper(mag, 0);
+    if (n < 0) {
+        mag = -n;
+    } else {
+        mag = n;
+    }
+    rev = reverseHelper(mag, 0);
     if (n < 0) {
         rev = -rev;
     }
@@ -2218,17 +2311,26 @@ int main(void) {
     c17Solution: `#include <stdio.h>
 
 int gcd(int a, int b) {
-    if (a < 0) a = -a;
-    if (b < 0) b = -b;
+    if (a < 0) {
+        a = -a;
+    }
+    if (b < 0) {
+        b = -b;
+    }
     if (b == 0) {
         return a;
     }
     return gcd(b, a % b);
 }
 
-int main(void) {
+int main() {
     int a, b;
-    if (scanf("%d %d", &a, &b) != 2) {
+    printf("Enter first integer: ");
+    if (scanf("%d", &a) != 1) {
+        return 0;
+    }
+    printf("Enter second integer: ");
+    if (scanf("%d", &b) != 1) {
         return 0;
     }
     printf("GCD = %d\\n", gcd(a, b));
@@ -2305,8 +2407,9 @@ void printBinary(unsigned int n) {
     printf("%u", n % 2);
 }
 
-int main(void) {
+int main() {
     unsigned int n;
+    printf("Enter a non-negative integer: ");
     if (scanf("%u", &n) != 1) {
         return 0;
     }

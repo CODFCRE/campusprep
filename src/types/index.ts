@@ -73,11 +73,82 @@ export interface StudentAchievement {
   earnedAt: string;
 }
 
+export type InterviewTrack = 'HR' | 'Technical' | 'Project' | 'Resume';
+
+export type InterviewQuestionDifficulty = 'Beginner' | 'Intermediate' | 'Advanced';
+
+export interface InterviewStudySubSection {
+  heading: string;
+  explanation: string;
+  keyPoints?: string[];
+  example?: {
+    label: string;
+    content: string;
+  };
+}
+
+export interface InterviewStudySection {
+  title: string;
+  summary: string;
+  subsections: InterviewStudySubSection[];
+}
+
+export interface InterviewQuestionItem {
+  id: string;
+  level: InterviewQuestionDifficulty;
+  question: string;
+  promptHint: string;
+  sampleAnswer: string;
+  whyItWorks: string;
+}
+
+export interface InterviewQuizQuestion {
+  id: string;
+  question: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+}
+
+export interface InterviewTopic {
+  id: string;
+  track: InterviewTrack;
+  order: number;
+  title: string;
+  estimatedTime: string;
+  shortDescription: string;
+  overview: {
+    meaning: string;
+    whyAsked: string;
+    whatToLearn: string[];
+  };
+  studySections: InterviewStudySection[];
+  importantQuestions: InterviewQuestionItem[];
+  quizQuestions: InterviewQuizQuestion[];
+}
+
+export interface InterviewTopicActivityRecord {
+  topicId: string;
+  opened: boolean;
+  openedAt?: string;
+  reviewed: boolean;
+  reviewedAt?: string;
+  savedAnswers: Record<string, string>;
+  practicedQuestionIds: string[];
+  quizCompleted: boolean;
+  bestQuizScore: number | null;
+  lastQuizScore: number | null;
+  quizTotal: number;
+  quizAttempts: number;
+  lastQuizAt?: string;
+}
+
 export interface StudentProgressData {
   aptitudeAttempts: TestAttemptRecord[];
   solvedProblemIds: string[];
   interviewReports: CompletedInterviewReport[];
   interviewPrepCompletedIds: string[];
+  interviewTopicProgress?: Record<string, InterviewTopicActivityRecord>;
 }
 
 export interface CompanyGuide {
@@ -177,7 +248,7 @@ export interface CompletedInterviewReport {
   };
 }
 
-export type SupportedProgrammingLanguage = 'c';
+export type SupportedProgrammingLanguage = 'cpp';
 
 export type CTopicId =
   | '01_if_else'
