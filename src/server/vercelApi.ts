@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { createApiApp } from '../src/server/createApiApp';
+import { createApiApp } from './createApiApp';
 
 const app = createApiApp();
 
