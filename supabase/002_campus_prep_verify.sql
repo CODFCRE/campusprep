@@ -30,3 +30,31 @@ UNION ALL
 SELECT 'student_interview_prep_progress', COUNT(*) FROM public.student_interview_prep_progress
 UNION ALL
 SELECT 'student_interview_topic_progress', COUNT(*) FROM public.student_interview_topic_progress;
+
+-- 3. Confirm owner-scoped policies are installed for authenticated users
+SELECT
+  tablename,
+  policyname,
+  cmd,
+  roles
+FROM pg_policies
+WHERE schemaname = 'public'
+  AND tablename IN (
+    'students',
+    'student_aptitude_attempts',
+    'student_solved_coding_questions',
+    'student_interview_reports',
+    'student_interview_prep_progress',
+    'student_interview_topic_progress'
+  )
+ORDER BY tablename, policyname;
+
+-- 4. Confirm Auth signup provisions a Campus Prep student profile
+SELECT
+  trigger_name,
+  event_object_schema,
+  event_object_table
+FROM information_schema.triggers
+WHERE trigger_schema = 'auth'
+  AND event_object_table = 'users'
+  AND trigger_name = 'trg_auth_user_created_campus_prep_student';

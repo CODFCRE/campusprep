@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { RegisteredUser } from '../../types';
 import { CURRENT_STUDENT } from '../../data/mockData';
+import { supabaseBrowserClient } from '../../utils/supabaseClient';
 import {
   Lock,
   Mail,
@@ -68,6 +69,21 @@ export const LoginView: React.FC<LoginViewProps> = ({
       if (!response.ok || !data || data.success !== true || !data.user || !data.token) {
         setError(data?.error || 'Invalid email or password. Please try again.');
         return;
+      }
+
+      if (supabaseBrowserClient) {
+        if (typeof data.refreshToken !== 'string') {
+          setError('Supabase did not return a refresh token. Please try signing in again.');
+          return;
+        }
+        const { error: sessionError } = await supabaseBrowserClient.auth.setSession({
+          access_token: data.token,
+          refresh_token: data.refreshToken,
+        });
+        if (sessionError) {
+          setError('Unable to establish your Supabase session. Please try again.');
+          return;
+        }
       }
 
       onLoginSuccess(data.user as RegisteredUser, data.token as string);
@@ -226,17 +242,18 @@ export const LoginView: React.FC<LoginViewProps> = ({
             </button>
           </form>
 
-          {/* Quick Demo Pre-fill */}
-          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
-            <span className="text-slate-500">Need quick testing?</span>
-            <button
-              type="button"
-              onClick={handleUseDemoAccount}
-              className="font-semibold text-[#1D4ED8] dark:text-blue-300 hover:underline cursor-pointer"
-            >
-              Fill Demo Student Credentials
-            </button>
-          </div>
+          {!supabaseBrowserClient && (
+            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+              <span className="text-slate-500">Need quick testing?</span>
+              <button
+                type="button"
+                onClick={handleUseDemoAccount}
+                className="font-semibold text-[#1D4ED8] dark:text-blue-300 hover:underline cursor-pointer"
+              >
+                Fill Demo Student Credentials
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Switch to Registration */}

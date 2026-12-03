@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -89,7 +90,7 @@ interface SupabaseStudentRow {
   branch: string;
   graduation_year: number;
   semester: string;
-  password_hash: string;
+  password_hash?: string;
   accepted_terms: boolean;
   accepted_terms_at: string;
   verification: StoredStudentRecord['verification'] | null;
@@ -105,6 +106,9 @@ interface SupabaseStudentRow {
   avatar_url: string;
   created_at: string;
 }
+
+const SUPABASE_STUDENT_COLUMNS =
+  'id, full_name, email, email_normalized, phone, phone_normalized, enrollment_number, enrollment_normalized, programme, branch, graduation_year, semester, accepted_terms, accepted_terms_at, verification, asu_id, college, degree, gpa, target_role, target_company, skills, target_companies, placement_cycle, avatar_url, created_at';
 
 interface SupabaseAptitudeAttemptRow {
   id: string;
@@ -185,21 +189,31 @@ function withStoreLock<T>(fn: () => Promise<T>): Promise<T> {
   return next;
 }
 
+const supabaseRequestContext = new AsyncLocalStorage<SupabaseClient>();
 let supabaseClient: SupabaseClient | null = null;
 
-function resolveSupabaseClient(): SupabaseClient | null {
-  if (supabaseClient) return supabaseClient;
+function getSupabaseConfig(): { url: string; publishableKey: string } | null {
+  const url = (
+    process.env.VITE_SUPABASE_URL ||
+    process.env.SUPABASE_URL ||
+    ''
+  ).trim();
+  const publishableKey = (process.env.VITE_SUPABASE_PUBLISHABLE_KEY || '').trim();
 
-  const url = (process.env.SUPABASE_URL || '').trim();
-  const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  return url && publishableKey ? { url, publishableKey } : null;
+}
 
-  if (!url || !serviceRoleKey) {
-    return null;
+function createSupabaseClient(
+  config: { url: string; publishableKey: string },
+  accessToken?: string
+): SupabaseClient {
+  if (!isPublishableSupabaseKey(config.publishableKey)) {
+    throw new Error('VITE_SUPABASE_PUBLISHABLE_KEY must contain a Supabase publishable or anon key.');
   }
 
   let parsed: URL;
   try {
-    parsed = new URL(url);
+    parsed = new URL(config.url);
   } catch {
     throw new Error('SUPABASE_URL is not a valid URL.');
   }
@@ -208,21 +222,68 @@ function resolveSupabaseClient(): SupabaseClient | null {
     throw new Error('SUPABASE_URL must use https: or http:.');
   }
 
-  supabaseClient = createClient(parsed.toString().replace(/\/+$/, ''), serviceRoleKey, {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-      detectSessionInUrl: false,
-    },
-  });
+  return createClient(
+    parsed.toString().replace(/\/+$/, ''),
+    config.publishableKey,
+    {
+      global: accessToken
+        ? { headers: { Authorization: `Bearer ${accessToken}` } }
+        : undefined,
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+      },
+    }
+  );
+}
 
+function isPublishableSupabaseKey(key: string): boolean {
+  if (key.startsWith('sb_publishable_')) return true;
+  const parts = key.split('.');
+  if (parts.length !== 3) return false;
+  try {
+    const claims = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+    return claims.role === 'anon';
+  } catch {
+    return false;
+  }
+}
+
+export function isSupabaseConfigured(): boolean {
+  return getSupabaseConfig() !== null;
+}
+
+export function getSupabaseAuthClient(): SupabaseClient | null {
+  const config = getSupabaseConfig();
+  return config ? createSupabaseClient(config) : null;
+}
+
+export async function withSupabaseUserToken<T>(
+  accessToken: string,
+  callback: () => Promise<T>
+): Promise<T> {
+  const config = getSupabaseConfig();
+  if (!config) {
+    throw new Error('Supabase authentication is not configured.');
+  }
+  return supabaseRequestContext.run(createSupabaseClient(config, accessToken), callback);
+}
+
+function resolveSupabaseClient(): SupabaseClient | null {
+  const requestClient = supabaseRequestContext.getStore();
+  if (requestClient) return requestClient;
+  if (supabaseClient) return supabaseClient;
+
+  const config = getSupabaseConfig();
+  if (!config) return null;
+
+  supabaseClient = createSupabaseClient(config);
   return supabaseClient;
 }
 
 export function getStorageMode(): 'supabase' | 'local-json' {
-  const url = (process.env.SUPABASE_URL || '').trim();
-  const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
-  return url && key ? 'supabase' : 'local-json';
+  return isSupabaseConfigured() ? 'supabase' : 'local-json';
 }
 
 export function sanitizeStudent(record: StoredStudentRecord): RegisteredUser {
@@ -290,7 +351,7 @@ function mapSupabaseStudentRow(row: SupabaseStudentRow): StoredStudentRecord {
     programme: row.programme,
     branch: row.branch,
     graduationYear: Number(row.graduation_year),
-    passwordHash: row.password_hash,
+    passwordHash: row.password_hash ?? '',
     acceptedTerms: Boolean(row.accepted_terms),
     acceptedTermsAt: row.accepted_terms_at,
     verification: row.verification ?? {
@@ -556,38 +617,8 @@ async function ensureLocalStudentStore(
 export async function initStudentRepository(
   hashPasswordFn: (password: string) => Promise<string>
 ): Promise<void> {
-  const supabase = resolveSupabaseClient();
-  if (!supabase) {
+  if (!resolveSupabaseClient()) {
     await ensureLocalStudentStore(hashPasswordFn);
-    return;
-  }
-
-  const { count, error } = await supabase
-    .from('students')
-    .select('id', { count: 'exact', head: true });
-
-  if (error) {
-    console.error(
-      'Supabase schema check failed. Ensure supabase/001_campus_prep_schema.sql has been executed in Supabase SQL Editor:',
-      error.message
-    );
-    return;
-  }
-
-  if (count === 0) {
-    const demoSeedPasswordHash = await hashPasswordFn(
-      process.env.DEMO_STUDENT_PASSWORD || 'password123'
-    );
-    const seedStudent = buildDemoStudentRecord(demoSeedPasswordHash);
-    const { error: insertError } = await supabase
-      .from('students')
-      .upsert(buildSupabaseStudentInsertRow(seedStudent), {
-        onConflict: 'id',
-        ignoreDuplicates: true,
-      });
-    if (insertError) {
-      console.error('Supabase demo student seed skipped:', insertError.message);
-    }
   }
 }
 
@@ -603,7 +634,7 @@ export async function findStudentByEmail(
 
   const { data, error } = await supabase
     .from('students')
-    .select('*')
+    .select(SUPABASE_STUDENT_COLUMNS)
     .eq('email_normalized', emailNormalized)
     .maybeSingle();
 
@@ -639,7 +670,7 @@ export async function findStudentById(
 
   const { data, error } = await supabase
     .from('students')
-    .select('*')
+    .select(SUPABASE_STUDENT_COLUMNS)
     .eq('id', studentId)
     .maybeSingle();
 
@@ -760,7 +791,7 @@ export async function registerStudent(
   const { data, error } = await supabase
     .from('students')
     .insert(buildSupabaseStudentInsertRow(newRecord))
-    .select('*')
+    .select(SUPABASE_STUDENT_COLUMNS)
     .single();
 
   if (error) {
@@ -866,7 +897,7 @@ export async function updateStudentProfile(
       avatar_url: '',
     })
     .eq('id', studentId)
-    .select('*')
+    .select(SUPABASE_STUDENT_COLUMNS)
     .maybeSingle();
 
   if (error) throw error;
@@ -907,7 +938,7 @@ export async function updateStudentTargetCompanies(
       target_company: targetCompany,
     })
     .eq('id', studentId)
-    .select('*')
+    .select(SUPABASE_STUDENT_COLUMNS)
     .maybeSingle();
 
   if (error) throw error;

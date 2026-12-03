@@ -33,7 +33,7 @@ import {
 } from 'lucide-react';
 
 interface RegisterViewProps {
-  onRegisterSuccess: (newUser: RegisteredUser) => void;
+  onRegisterSuccess: (newUser: RegisteredUser, confirmationRequired?: boolean) => void;
   onGoToLogin: () => void;
   onGoToWelcome: () => void;
 }
@@ -85,6 +85,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [createdUser, setCreatedUser] = useState<RegisteredUser | null>(null);
+  const [confirmationRequired, setConfirmationRequired] = useState(false);
   const [legalModal, setLegalModal] = useState<LegalModalType>(null);
 
   useEffect(() => {
@@ -257,6 +258,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
 
       // Confirmed from backend before showing success screen (does NOT auto-open dashboard)
       setCreatedUser(data.user as RegisteredUser);
+      setConfirmationRequired(data.confirmationRequired === true);
     } catch {
       setFormError('Unable to reach Campus Prep registration server. Please check your connection and try again.');
     } finally {
@@ -303,7 +305,10 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                 Your Campus Prep account has been created successfully!
               </h1>
               <p className="text-sm text-slate-600 dark:text-slate-300">
-                Welcome, <span className="font-semibold text-slate-900 dark:text-white">{createdUser.name}</span>. Your B.Tech placement preparation profile is now registered and secured.
+                Welcome, <span className="font-semibold text-slate-900 dark:text-white">{createdUser.name}</span>.{' '}
+                {confirmationRequired
+                  ? 'Confirm your email using the link we sent before signing in.'
+                  : 'Your B.Tech placement preparation profile is now registered and secured.'}
               </p>
             </div>
 
@@ -330,7 +335,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
 
             <button
               type="button"
-              onClick={() => onRegisterSuccess(createdUser)}
+              onClick={() => onRegisterSuccess(createdUser, confirmationRequired)}
               className="w-full py-3.5 px-5 rounded-xl bg-[#0F294A] hover:bg-[#173B6B] text-white text-sm font-bold shadow-sm transition-colors flex items-center justify-center gap-2 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#3B82F6] focus:ring-offset-2"
             >
               <span>Continue to Login</span>

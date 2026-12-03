@@ -28,6 +28,7 @@ import { ProgrammingPracticeView } from './components/coding/ProgrammingPractice
 import { CompanyGuidesView } from './components/companies/CompanyGuidesView';
 import { ProfileView } from './components/profile/ProfileView';
 import { SettingsView } from './components/settings/SettingsView';
+import { supabaseBrowserClient } from './utils/supabaseClient';
 
 const EMPTY_PROGRESS: StudentProgressData = {
   aptitudeAttempts: [],
@@ -184,6 +185,56 @@ export default function App() {
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, [authToken]);
+
+  useEffect(() => {
+    const supabase = supabaseBrowserClient;
+    if (!supabase) return;
+
+    let active = true;
+    const restoreSession = async () => {
+      const { data, error } = await supabase.auth.getSession();
+      if (error) throw error;
+      if (!data.session) return;
+
+      const response = await fetch('/api/auth/me', {
+        headers: { Authorization: `Bearer ${data.session.access_token}` },
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result?.success || !result.user) {
+        await supabase.auth.signOut();
+        return;
+      }
+      if (!active) return;
+
+      setCurrentUser(result.user as RegisteredUser);
+      setProgress((result.progress as StudentProgressData | undefined) ?? EMPTY_PROGRESS);
+      setAuthToken(data.session.access_token);
+      setAuthScreen('authenticated');
+      setCurrentRoute('/');
+      if (window.location.pathname !== '/') {
+        window.history.replaceState(null, '', '/');
+      }
+    };
+
+    void restoreSession().catch((error: unknown) => {
+      console.error('Unable to restore Supabase session:', error);
+    });
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'TOKEN_REFRESHED' && session) {
+        setAuthToken(session.access_token);
+      } else if (event === 'SIGNED_OUT') {
+        setAuthToken(null);
+      }
+    });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, []);
 
   const navigateAuthScreen = useCallback((screen: AuthScreen) => {
     setAuthScreen(screen);
@@ -356,11 +407,11 @@ export default function App() {
   }, [progress, currentUser.targetCompanies]);
 
   // Auth Handlers
-  const handleRegisterSuccess = (newUser: RegisteredUser) => {
+  const handleRegisterSuccess = (newUser: RegisteredUser, confirmationRequired = false) => {
     setPrefilledEmail(newUser.email);
-    setRegistrationMessage(
-      `Welcome ${newUser.name}! Your Campus Prep account has been created successfully. Please sign in with your email and password.`
-    );
+    setRegistrationMessage(confirmationRequired
+      ? `Welcome ${newUser.name}! Confirm your email using the link we sent before signing in.`
+      : `Welcome ${newUser.name}! Your Campus Prep account has been created successfully. Please sign in with your email and password.`);
     setAuthToken(null);
     setProgress(EMPTY_PROGRESS);
     navigateAuthScreen('login');
@@ -409,6 +460,11 @@ export default function App() {
   };
 
   const handleSignOut = () => {
+    if (supabaseBrowserClient) {
+      void supabaseBrowserClient.auth.signOut().then(({ error }) => {
+        if (error) console.error('Supabase sign-out failed:', error);
+      });
+    }
     setAuthToken(null);
     setCurrentUser(EMPTY_STUDENT_PROFILE);
     setProgress(EMPTY_PROGRESS);

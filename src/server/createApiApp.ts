@@ -34,8 +34,10 @@ import {
   extractProgress,
   findStudentByEmail,
   findStudentById,
+  getSupabaseAuthClient,
   getStorageMode,
   initStudentRepository,
+  isSupabaseConfigured,
   markCodingQuestionSolved,
   markInterviewTopicOpened,
   recordAptitudeAttempt,
@@ -47,6 +49,7 @@ import {
   toggleInterviewPrepTopic,
   updateStudentProfile,
   updateStudentTargetCompanies,
+  withSupabaseUserToken,
   type StoredStudentRecord,
 } from '../db/studentRepository';
 
@@ -55,17 +58,11 @@ function resolveSessionSecret(): string {
   if (explicit.length >= 16) {
     return explicit;
   }
-  const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
-  if (serviceKey.length >= 16) {
-    return crypto
-      .createHmac('sha256', serviceKey)
-      .update('campus-prep-session-signing-v1')
-      .digest('hex');
-  }
   return crypto.randomBytes(32).toString('hex');
 }
 
 const SESSION_SECRET = resolveSessionSecret();
+const authenticatedStudentIds = new WeakMap<Request, string>();
 
 export function hashPassword(password: string): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -138,6 +135,10 @@ function verifySessionToken(token: string): { sub: string; email: string } | nul
 }
 
 function getAuthenticatedStudentId(req: Request): string | null {
+  if (isSupabaseConfigured()) {
+    return authenticatedStudentIds.get(req) ?? null;
+  }
+
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return null;
@@ -365,9 +366,27 @@ export function createApiApp(): Express {
   app.set('trust proxy', 1);
   app.use(express.json({ limit: '500kb' }));
 
-  app.use('/api', async (_req: Request, _res: Response, next: NextFunction) => {
+  app.use('/api', async (req: Request, _res: Response, next: NextFunction) => {
     try {
       await ensureApiInitialized();
+      const authHeader = req.headers.authorization;
+      if (getStorageMode() === 'supabase' && authHeader?.startsWith('Bearer ')) {
+        const accessToken = authHeader.slice('Bearer '.length).trim();
+        const authClient = getSupabaseAuthClient();
+        if (!accessToken || !authClient) {
+          next();
+          return;
+        }
+
+        const { data, error } = await authClient.auth.getUser(accessToken);
+        if (!error && data.user) {
+          authenticatedStudentIds.set(req, data.user.id);
+          await withSupabaseUserToken(accessToken, async () => {
+            next();
+          });
+          return;
+        }
+      }
       next();
     } catch (err) {
       next(err);
@@ -495,13 +514,55 @@ export function createApiApp(): Express {
       const emailNormalized = email.toLowerCase();
       const phoneNormalized = normalizePhoneForComparison(phone);
       const enrollmentNormalized = enrollmentNumber.toUpperCase();
-
-      const passwordHash = await hashPassword(password);
       const now = new Date().toISOString();
       const shortBranch = branch.replace(/\s*\([^)]*\)/, '');
+      const supabaseAuthMode = getStorageMode() === 'supabase';
+      const authClient = supabaseAuthMode ? getSupabaseAuthClient() : null;
+      let authUserId: string | null = null;
+      let confirmationRequired = false;
+
+      if (supabaseAuthMode) {
+        if (!authClient) {
+          return res.status(503).json({
+            success: false,
+            error: 'Supabase authentication is not configured. Set the project URL and publishable key.',
+          });
+        }
+
+        const { data, error } = await authClient.auth.signUp({
+          email,
+          password,
+          options: {
+            data: {
+              full_name: fullName,
+              phone,
+              enrollment_number: enrollmentNumber,
+              programme,
+              branch,
+              graduation_year: graduationYear,
+              semester,
+              accepted_terms: acceptedTerms,
+            },
+          },
+        });
+
+        if (error || !data.user) {
+          console.error('Supabase registration error:', error?.message || 'Supabase returned no user.');
+          return res.status(400).json({
+            success: false,
+            error:
+              'Supabase could not create the account. Check that the database schema is installed and that the email, phone, and enrollment number are not already registered.',
+          });
+        }
+
+        authUserId = data.user.id;
+        confirmationRequired = !data.session;
+      }
+
+      const passwordHash = supabaseAuthMode ? '' : await hashPassword(password);
 
       const newRecord: StoredStudentRecord = {
-        id: `stu-${crypto.randomUUID()}`,
+        id: authUserId || `stu-${crypto.randomUUID()}`,
         fullName,
         email,
         emailNormalized,
@@ -540,6 +601,17 @@ export function createApiApp(): Express {
         createdAt: now,
       };
 
+      if (supabaseAuthMode) {
+        return res.status(201).json({
+          success: true,
+          message: confirmationRequired
+            ? 'Account created. Check your email to confirm your address before signing in.'
+            : 'Your Campus Prep account has been created successfully!',
+          user: sanitizeStudent(newRecord),
+          confirmationRequired,
+        });
+      }
+
       const outcome = await registerStudent(newRecord, hashPassword);
       if (outcome.status === 409) {
         return res.status(409).json({
@@ -573,6 +645,45 @@ export function createApiApp(): Express {
         return res.status(400).json({
           success: false,
           error: 'Please provide both your registered email address and password.',
+        });
+      }
+
+      if (getStorageMode() === 'supabase') {
+        const authClient = getSupabaseAuthClient();
+        if (!authClient) {
+          return res.status(503).json({
+            success: false,
+            error: 'Supabase authentication is not configured. Set the project URL and publishable key.',
+          });
+        }
+
+        const { data, error } = await authClient.auth.signInWithPassword({ email, password });
+        if (error || !data.session || !data.user) {
+          const message = error?.message.toLowerCase() || '';
+          return res.status(401).json({
+            success: false,
+            error: message.includes('email not confirmed')
+              ? 'Confirm your email address before signing in.'
+              : 'Invalid email or password. Please try again.',
+          });
+        }
+
+        const account = await withSupabaseUserToken(data.session.access_token, () =>
+          findStudentById(data.user.id, hashPassword)
+        );
+        if (!account) {
+          return res.status(403).json({
+            success: false,
+            error: 'Student profile is missing. Apply the Campus Prep Supabase schema and registration trigger.',
+          });
+        }
+
+        return res.status(200).json({
+          success: true,
+          token: data.session.access_token,
+          refreshToken: data.session.refresh_token,
+          user: account.user,
+          progress: account.progress,
         });
       }
 
